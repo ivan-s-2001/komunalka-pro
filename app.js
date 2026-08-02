@@ -12,6 +12,8 @@ import {
 
 const STORAGE_KEY = "kom_state_v7";
 const LATEST_COMPLETED_PERIOD = getLatestCompletedPeriod();
+const MIN_PICKER_YEAR = 2000;
+const MONTH_LABELS = ["Січ", "Лют", "Бер", "Кві", "Тра", "Чер", "Лип", "Сер", "Вер", "Жов", "Лис", "Гру"];
 
 const DEFAULT_STATE = {
   period: LATEST_COMPLETED_PERIOD,
@@ -30,7 +32,14 @@ const DEFAULT_STATE = {
 
 const refs = {
   billingMonth: document.querySelector("#billing-month"),
-  billingPeriodInput: document.querySelector("#billing-period-input"),
+  billingPeriodButton: document.querySelector("#billing-period-button"),
+  billingPeriodLabel: document.querySelector("#billing-period-label"),
+  periodDialog: document.querySelector("#period-dialog"),
+  periodMonthGrid: document.querySelector("#period-month-grid"),
+  periodYearLabel: document.querySelector("#period-year-label"),
+  periodPrevYear: document.querySelector("#period-prev-year"),
+  periodNextYear: document.querySelector("#period-next-year"),
+  periodLatestButton: document.querySelector("#period-latest-button"),
   total: document.querySelector("#total-value"),
   servicesCount: document.querySelector("#services-count"),
   services: document.querySelector("#services-list"),
@@ -54,6 +63,7 @@ let deferredInstallPrompt = null;
 let toastTimer = null;
 let persistenceTimer = null;
 let computedFrame = null;
+let pickerYear = Number(state.period.slice(0, 4));
 
 function getLatestCompletedPeriod() {
   const date = new Date();
@@ -121,8 +131,64 @@ function scheduleComputedUpdate() {
 function updateBillingPeriod() {
   const label = formatBillingPeriod(state.period);
   refs.billingMonth.textContent = `Нарахування за ${label}`;
-  refs.billingPeriodInput.max = LATEST_COMPLETED_PERIOD;
-  refs.billingPeriodInput.value = state.period;
+  refs.billingPeriodLabel.textContent = formatBillingPeriod(state.period, true);
+  refs.billingPeriodButton.setAttribute("aria-label", `Розрахунковий місяць: ${label}. Змінити`);
+}
+
+function closePeriodDialog() {
+  if (typeof refs.periodDialog.close === "function") {
+    refs.periodDialog.close();
+  } else {
+    refs.periodDialog.removeAttribute("open");
+  }
+  refs.billingPeriodButton.setAttribute("aria-expanded", "false");
+}
+
+function selectBillingPeriod(period) {
+  if (!isSelectablePeriod(period)) return;
+  state.period = period;
+  saveState();
+  updateBillingPeriod();
+  closePeriodDialog();
+  showToast(`Обрано ${formatBillingPeriod(period)}`, "success");
+}
+
+function renderPeriodPicker() {
+  const latestYear = Number(LATEST_COMPLETED_PERIOD.slice(0, 4));
+  refs.periodYearLabel.textContent = String(pickerYear);
+  refs.periodPrevYear.disabled = pickerYear <= MIN_PICKER_YEAR;
+  refs.periodNextYear.disabled = pickerYear >= latestYear;
+  refs.periodMonthGrid.replaceChildren();
+
+  MONTH_LABELS.forEach((label, index) => {
+    const period = `${pickerYear}-${String(index + 1).padStart(2, "0")}`;
+    const monthButton = createElement("button", "month-button", label);
+    const fullLabel = formatBillingPeriod(period, true);
+    const isSelected = period === state.period;
+    const isSaved = state.history.some((entry) => entry.period === period);
+
+    monthButton.type = "button";
+    monthButton.disabled = !isSelectablePeriod(period);
+    monthButton.dataset.period = period;
+    monthButton.classList.toggle("is-selected", isSelected);
+    monthButton.classList.toggle("is-saved", isSaved);
+    monthButton.setAttribute("aria-pressed", String(isSelected));
+    monthButton.setAttribute("aria-label", `${fullLabel}${isSaved ? ", збережено" : ""}`);
+    monthButton.addEventListener("click", () => selectBillingPeriod(period));
+    refs.periodMonthGrid.append(monthButton);
+  });
+}
+
+function openPeriodDialog() {
+  pickerYear = Number(state.period.slice(0, 4));
+  renderPeriodPicker();
+  refs.billingPeriodButton.setAttribute("aria-expanded", "true");
+  if (typeof refs.periodDialog.showModal === "function") {
+    refs.periodDialog.showModal();
+  } else {
+    refs.periodDialog.setAttribute("open", "");
+  }
+  window.requestAnimationFrame(() => refs.periodMonthGrid.querySelector(".is-selected")?.focus());
 }
 
 function createElement(tag, className, text) {
@@ -387,18 +453,24 @@ function showToast(message, type = "success") {
 
 updateBillingPeriod();
 
-refs.billingPeriodInput.addEventListener("change", (event) => {
-  const period = event.target.value;
-  if (!isSelectablePeriod(period)) {
-    refs.billingPeriodInput.value = state.period;
-    showToast("Можна обрати лише завершений місяць", "warning");
-    return;
-  }
-
-  state.period = period;
-  saveState();
-  updateBillingPeriod();
-  showToast(`Обрано ${formatBillingPeriod(period)}`, "success");
+refs.billingPeriodButton.addEventListener("click", openPeriodDialog);
+refs.periodPrevYear.addEventListener("click", () => {
+  if (pickerYear <= MIN_PICKER_YEAR) return;
+  pickerYear -= 1;
+  renderPeriodPicker();
+});
+refs.periodNextYear.addEventListener("click", () => {
+  const latestYear = Number(LATEST_COMPLETED_PERIOD.slice(0, 4));
+  if (pickerYear >= latestYear) return;
+  pickerYear += 1;
+  renderPeriodPicker();
+});
+refs.periodLatestButton.addEventListener("click", () => selectBillingPeriod(LATEST_COMPLETED_PERIOD));
+refs.periodDialog.addEventListener("click", (event) => {
+  if (event.target === refs.periodDialog) closePeriodDialog();
+});
+refs.periodDialog.addEventListener("close", () => {
+  refs.billingPeriodButton.setAttribute("aria-expanded", "false");
 });
 
 refs.services.addEventListener("input", (event) => {

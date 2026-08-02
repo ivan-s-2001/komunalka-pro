@@ -37,11 +37,11 @@
           <div class="total-card__glow" aria-hidden="true"></div>
           <div class="period-row">
             <p class="eyebrow" id="billing-month">Нарахування за поточний період</p>
-            <label class="period-picker">
-              <span aria-hidden="true">▦</span>
-              <span class="sr-only">Оберіть завершений розрахунковий місяць</span>
-              <input id="billing-period-input" type="month" aria-label="Розрахунковий місяць">
-            </label>
+            <button class="period-picker" id="billing-period-button" type="button" aria-haspopup="dialog" aria-controls="period-dialog" aria-expanded="false">
+              <span class="period-picker__icon" aria-hidden="true">▦</span>
+              <span class="period-picker__label" id="billing-period-label">Оберіть місяць</span>
+              <span class="period-picker__chevron" aria-hidden="true">⌄</span>
+            </button>
           </div>
           <div class="total-row">
             <div>
@@ -149,6 +149,31 @@
         <span>Історія</span>
       </button>
     </nav>
+
+    <dialog class="period-dialog" id="period-dialog" aria-labelledby="period-dialog-title">
+      <form method="dialog">
+        <header class="period-dialog__header">
+          <div>
+            <p>Розрахунковий період</p>
+            <h2 id="period-dialog-title">Оберіть місяць</h2>
+          </div>
+          <button class="dialog-close" value="cancel" aria-label="Закрити вибір місяця">×</button>
+        </header>
+
+        <div class="year-switcher">
+          <button id="period-prev-year" type="button" aria-label="Попередній рік">‹</button>
+          <strong id="period-year-label" aria-live="polite"></strong>
+          <button id="period-next-year" type="button" aria-label="Наступний рік">›</button>
+        </div>
+
+        <div class="month-grid" id="period-month-grid" role="group" aria-label="Місяці року"></div>
+
+        <div class="period-dialog__footer">
+          <span><i aria-hidden="true"></i> Крапка позначає збережений місяць</span>
+          <button id="period-latest-button" type="button">Останній завершений</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog class="confirm-dialog" id="new-month-dialog" aria-labelledby="new-month-title">
       <form method="dialog">

@@ -253,6 +253,7 @@ textarea:focus-visible {
 .period-picker {
   display: inline-flex;
   min-height: 38px;
+  max-width: 210px;
   align-items: center;
   gap: 7px;
   padding: 6px 9px;
@@ -261,29 +262,33 @@ textarea:focus-visible {
   color: #f4fff9;
   background: rgba(5, 51, 38, 0.42);
   cursor: pointer;
+  text-align: left;
+  transition: background 120ms ease, border-color 120ms ease;
 }
 
-.period-picker > span[aria-hidden="true"] {
+.period-picker:hover {
+  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(5, 51, 38, 0.62);
+}
+
+.period-picker__icon {
   color: #72e9ba;
   font-weight: 900;
 }
 
-.period-picker input {
-  width: 128px;
+.period-picker__label {
   min-width: 0;
-  padding: 0;
-  border: 0;
-  color: #f4fff9;
-  background: transparent;
-  color-scheme: dark;
-  cursor: pointer;
+  overflow: hidden;
   font-size: 0.72rem;
   font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.period-picker input::-webkit-calendar-picker-indicator {
-  cursor: pointer;
-  opacity: 0.72;
+.period-picker__chevron {
+  margin-left: auto;
+  color: rgba(244, 255, 249, 0.66);
+  font-size: 0.9rem;
 }
 
 .total-row {
@@ -946,6 +951,7 @@ main {
   line-height: 1;
 }
 
+.period-dialog,
 .confirm-dialog {
   width: min(calc(100% - 32px), 430px);
   padding: 0;
@@ -956,8 +962,179 @@ main {
   box-shadow: var(--shadow-lg);
 }
 
+.period-dialog::backdrop,
 .confirm-dialog::backdrop {
   background: rgba(3, 15, 10, 0.64);
+}
+
+.period-dialog form {
+  padding: 21px;
+}
+
+.period-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.period-dialog__header p,
+.period-dialog__header h2 {
+  margin: 0;
+}
+
+.period-dialog__header p {
+  margin-bottom: 4px;
+  color: var(--accent-strong);
+  font-size: 0.63rem;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.period-dialog__header h2 {
+  font-size: 1.28rem;
+  letter-spacing: -0.04em;
+}
+
+.dialog-close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text-soft);
+  background: var(--surface-soft);
+  cursor: pointer;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.year-switcher {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 42px 1fr 42px;
+  gap: 8px;
+  margin: 22px 0 14px;
+  padding: 7px;
+  border-radius: 16px;
+  background: var(--surface-soft);
+}
+
+.year-switcher button {
+  display: grid;
+  width: 42px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  color: var(--accent-strong);
+  background: var(--surface-solid);
+  cursor: pointer;
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.year-switcher button:disabled {
+  cursor: default;
+  opacity: 0.28;
+}
+
+.year-switcher strong {
+  text-align: center;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.month-button {
+  position: relative;
+  min-height: 54px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text-soft);
+  background: var(--surface-soft);
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 780;
+  transition: border-color 100ms ease, background 100ms ease, color 100ms ease;
+}
+
+.month-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.month-button.is-selected {
+  border-color: transparent;
+  color: #043524;
+  background: linear-gradient(135deg, #65e9b6, #2dc991);
+  box-shadow: 0 8px 18px rgba(20, 183, 124, 0.15);
+}
+
+.month-button.is-saved::after {
+  position: absolute;
+  right: 50%;
+  bottom: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+  transform: translateX(50%);
+}
+
+.month-button:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+
+.period-dialog__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.period-dialog__footer > span {
+  display: inline-flex;
+  max-width: 170px;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-faint);
+  font-size: 0.62rem;
+  line-height: 1.35;
+}
+
+.period-dialog__footer i {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.period-dialog__footer button {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 11px;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  cursor: pointer;
+  font-size: 0.64rem;
+  font-weight: 780;
 }
 
 .confirm-dialog form {
@@ -1103,11 +1280,25 @@ main {
 
   .period-picker {
     width: 100%;
+    max-width: none;
     justify-content: space-between;
   }
 
-  .period-picker input {
-    width: 145px;
+  .period-dialog {
+    width: min(calc(100% - 20px), 430px);
+  }
+
+  .period-dialog__footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .period-dialog__footer > span {
+    max-width: none;
+  }
+
+  .period-dialog__footer button {
+    width: 100%;
   }
 
   .total-mark {
