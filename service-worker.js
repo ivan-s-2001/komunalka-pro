@@ -1,4 +1,4 @@
-const CACHE_NAME = "komunalka-pro-v10";
+const CACHE_NAME = "komunalka-pro-v11";
 const UI_ICONS = [
   "house", "building-2", "shower-head", "waves", "droplet", "zap", "receipt-text", "flame",
   "download", "calendar-days", "chevron-down", "check", "lock", "pencil", "rotate-ccw", "copy",
@@ -9,8 +9,8 @@ const UI_ICONS = [
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=10",
-  "./app.bundle.js?v=10",
+  "./styles.css?v=11",
+  "./app.bundle.js?v=11",
   "./logic.js",
   "./storage.js",
   "./manifest.webmanifest",
