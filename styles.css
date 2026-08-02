@@ -160,12 +160,14 @@ select:focus-visible {
 
 .brand > span {
   display: flex;
+  min-height: 44px;
   align-items: center;
-  gap: 7px;
 }
 
 .brand strong {
+  display: block;
   font-size: 1.06rem;
+  line-height: 1;
   letter-spacing: -0.025em;
 }
 

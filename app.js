@@ -1307,7 +1307,7 @@ if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
     window.location.reload();
   });
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js?v=9", { updateViaCache: "none" }).catch(() => {
+    navigator.serviceWorker.register("./service-worker.js?v=10", { updateViaCache: "none" }).catch(() => {
       showToast("Офлайн-режим тимчасово недоступний", "warning");
     });
   });
