@@ -1,14 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  SERVICE_CATALOG,
+  aggregateAnalytics,
   billingPeriodFromLabel,
+  buildItemsForPeriod,
   buildPaymentMessage,
   calculateState,
+  createMonthRecord,
   formatBillingPeriod,
   isDecimalInput,
   isBillingPeriod,
   meterUsage,
+  migrateLegacyState,
   parseDecimal,
+  resolvePrice,
   shiftBillingPeriod,
   validateItem,
 } from "../logic.js";
@@ -30,6 +36,70 @@ test("підтримує крапку, кому та пробіли у числ�
   assert.equal(parseDecimal("помилка"), 0);
   assert.equal(isDecimalInput("0,75"), true);
   assert.equal(isDecimalInput("12,3,4"), false);
+});
+
+test("обирає останнє значення ціни, яке вже набуло чинності", () => {
+  const entries = [
+    { effectiveFrom: "2025-01", value: "4.32" },
+    { effectiveFrom: "2025-07", value: "5.10" },
+    { effectiveFrom: "2026-01", value: "5.50" },
+  ];
+  assert.deepEqual(resolvePrice(entries, "2025-06"), entries[0]);
+  assert.deepEqual(resolvePrice(entries, "2025-07"), entries[1]);
+  assert.equal(resolvePrice(entries, "2024-12"), null);
+});
+
+test("застосовує датовані ціни до фіксованих, лічильникових і пов’язаних послуг", () => {
+  const pricing = Object.fromEntries(SERVICE_CATALOG.map((service) => [
+    service.id,
+    { serviceId: service.id, entries: [{ effectiveFrom: "2000-01", value: service.type === "fixed" ? "100" : "10" }] },
+  ]));
+  pricing.rent.entries.push({ effectiveFrom: "2025-02", value: "200" });
+  const readings = {
+    hot_water: { prev: "10", curr: "12" },
+    cold_water: { prev: "20", curr: "23" },
+    electricity: { prev: "100", curr: "105" },
+  };
+  const calculatedItems = buildItemsForPeriod(SERVICE_CATALOG, readings, pricing, "2025-02");
+  const calculation = calculateState(calculatedItems);
+  assert.equal(calculatedItems[0].sum, "200");
+  assert.equal(calculation.entries.find((entry) => entry.serviceId === "hot_water_sewerage").usage, 2);
+  assert.equal(calculation.entries.find((entry) => entry.serviceId === "electricity").amount, 50);
+});
+
+test("збережений місяць залишається незмінним після зміни тарифу", () => {
+  const pricing = Object.fromEntries(SERVICE_CATALOG.map((service) => [
+    service.id,
+    { serviceId: service.id, entries: [{ effectiveFrom: "2000-01", value: service.type === "fixed" ? "100" : "10" }] },
+  ]));
+  const calculatedItems = buildItemsForPeriod(SERVICE_CATALOG, {
+    hot_water: { prev: "10", curr: "11" },
+    cold_water: { prev: "20", curr: "21" },
+    electricity: { prev: "100", curr: "101" },
+  }, pricing, "2025-03");
+  const record = createMonthRecord({ period: "2025-03", items: calculatedItems, savedAt: "2025-04-01T00:00:00.000Z" });
+  pricing.electricity.entries[0].value = "99";
+  assert.equal(record.services.find((service) => service.id === "electricity").price, "10");
+  assert.equal(record.services.find((service) => service.id === "electricity").amount, 10);
+});
+
+test("аналітика сортує місяці й зберігає пропуски між ними", () => {
+  const records = [
+    { period: "2025-03", payableTotal: 300, services: [{ id: "electricity", usage: 12 }] },
+    { period: "2024-12", payableTotal: 900, services: [{ id: "electricity", usage: 20 }] },
+    { period: "2025-01", payableTotal: 100, services: [{ id: "electricity", usage: 8 }] },
+  ];
+  const analytics = aggregateAnalytics(records, "2025");
+  assert.deepEqual(analytics.totals.map((point) => point.period), ["2025-01", "2025-03"]);
+  assert.deepEqual(analytics.usageByService.electricity.map((point) => point.value), [8, 12]);
+});
+
+test("міграція переносить чернетку й ціни, але не стару історію", () => {
+  const migration = migrateLegacyState({ period: "2025-05", items, history: [{ period: "2025-04" }] }, "2025-06");
+  assert.equal(migration.selectedPeriod, "2025-05");
+  assert.equal(migration.pricing.hot_water.entries[0].value, "97,89");
+  assert.equal(migration.draft.readings.electricity.curr, "25419");
+  assert.equal("history" in migration, false);
 });
 
 test("порожній поточний показник означає нульове споживання", () => {

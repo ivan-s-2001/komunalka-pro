@@ -13,8 +13,8 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png">
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="./styles.css?v=4">
-    <script type="module" src="./app.js?v=4"></script>
+    <link rel="stylesheet" href="./styles.css?v=5">
+    <script type="module" src="./app.js?v=5"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -67,6 +67,16 @@
             <span class="live-badge"><i aria-hidden="true"></i> Автозбереження</span>
           </div>
 
+          <aside class="editing-banner" id="editing-banner" hidden>
+            <span aria-hidden="true">✎</span>
+            <p><strong>Режим редагування.</strong> Суми перераховано за тарифами, що діють для цього періоду.</p>
+          </aside>
+
+          <aside class="editing-banner editing-banner--saved" id="saved-banner" hidden>
+            <span aria-hidden="true">✓</span>
+            <p><strong>Місяць збережено.</strong> Показники й тарифи зафіксовані та не зміняться без явного редагування.</p>
+          </aside>
+
           <div class="services" id="services-list"></div>
 
           <div class="actions-card">
@@ -78,6 +88,7 @@
               <span aria-hidden="true">↻</span>
               Новий місяць
             </button>
+            <button class="button button--danger" id="cancel-edit-button" type="button" hidden>Скасувати редагування</button>
           </div>
         </section>
 
@@ -132,6 +143,68 @@
             <button class="button button--secondary" type="button" data-go-to="calculation">Перейти до розрахунку</button>
           </div>
         </section>
+
+        <section class="view" id="view-analytics" data-view="analytics" aria-labelledby="analytics-title" hidden>
+          <div class="section-heading">
+            <div>
+              <p class="section-kicker">Збережені нарахування</p>
+              <h1 id="analytics-title">Аналітика</h1>
+            </div>
+            <label class="compact-select">
+              <span>Рік</span>
+              <select id="analytics-year" aria-label="Рік для аналітики"></select>
+            </label>
+          </div>
+
+          <div class="analytics-grid" id="analytics-content">
+            <article class="chart-card chart-card--wide">
+              <div class="chart-heading">
+                <div><small>Динаміка</small><h2>Загальні витрати</h2></div>
+                <strong id="analytics-latest-total">0,00 ₴</strong>
+              </div>
+              <div class="chart" id="total-chart"></div>
+            </article>
+
+            <article class="chart-card chart-card--wide">
+              <div class="chart-heading">
+                <div><small>Структура платежу</small><h2>За послугами</h2></div>
+                <label class="compact-select compact-select--inline"><span class="sr-only">Місяць</span><select id="analytics-period" aria-label="Місяць для розподілу витрат"></select></label>
+              </div>
+              <div class="chart chart--breakdown" id="breakdown-chart"></div>
+            </article>
+
+            <article class="chart-card chart-card--wide">
+              <div class="chart-heading">
+                <div><small>Лічильники</small><h2>Споживання</h2></div>
+                <label class="compact-select compact-select--inline"><span class="sr-only">Послуга</span><select id="analytics-service" aria-label="Лічильник для графіка"></select></label>
+              </div>
+              <div class="chart" id="usage-chart"></div>
+            </article>
+          </div>
+
+          <div class="empty-state" id="analytics-empty" hidden>
+            <div class="empty-state__icon" aria-hidden="true">⇅</div>
+            <h2>Немає даних для графіків</h2>
+            <p>Збережіть хоча б один місяць, щоб побачити витрати та споживання.</p>
+            <button class="button button--secondary" type="button" data-go-to="calculation">Перейти до розрахунку</button>
+          </div>
+        </section>
+
+        <section class="view" id="view-settings" data-view="settings" aria-labelledby="settings-title" hidden>
+          <div class="section-heading">
+            <div>
+              <p class="section-kicker">Діє з обраного місяця</p>
+              <h1 id="settings-title">Тарифи</h1>
+            </div>
+            <span class="history-count">8 послуг</span>
+          </div>
+
+          <aside class="info-card settings-note">
+            <span class="info-card__icon" aria-hidden="true">₴</span>
+            <p><strong>Кожна ціна має дату початку.</strong> Нові тарифи впливають на чернетки, але не змінюють уже збережені місяці.</p>
+          </aside>
+          <div class="pricing-list" id="pricing-list"></div>
+        </section>
       </main>
     </div>
 
@@ -147,6 +220,14 @@
       <button class="nav-item" type="button" data-tab="history" aria-controls="view-history" aria-selected="false">
         <span class="nav-icon" aria-hidden="true">◷</span>
         <span>Історія</span>
+      </button>
+      <button class="nav-item" type="button" data-tab="analytics" aria-controls="view-analytics" aria-selected="false">
+        <span class="nav-icon" aria-hidden="true">⇅</span>
+        <span>Аналітика</span>
+      </button>
+      <button class="nav-item" type="button" data-tab="settings" aria-controls="view-settings" aria-selected="false">
+        <span class="nav-icon" aria-hidden="true">⚙</span>
+        <span>Тарифи</span>
       </button>
     </nav>
 
@@ -188,6 +269,37 @@
             <button class="button button--primary" id="confirm-new-month" type="button">Продовжити</button>
           </div>
         </div>
+      </section>
+    </div>
+
+    <div class="modal-layer" id="price-dialog" role="dialog" aria-modal="true" aria-labelledby="price-dialog-title" hidden>
+      <section class="period-dialog" role="document">
+        <form class="period-dialog__content" id="price-form">
+          <header class="period-dialog__header">
+            <div><p>Історія цін</p><h2 id="price-dialog-title">Додати тариф</h2></div>
+            <button class="dialog-close" id="price-dialog-close" type="button" aria-label="Закрити редагування тарифу">×</button>
+          </header>
+          <p class="dialog-service-name" id="price-service-name"></p>
+          <div class="dialog-form-grid">
+            <label class="field"><span class="field__label">Діє з місяця</span><input class="field__input" id="price-period" type="month" min="2000-01" required></label>
+            <label class="field"><span class="field__label" id="price-value-label">Тариф, ₴</span><input class="field__input" id="price-value" type="text" inputmode="decimal" placeholder="0,00" required></label>
+          </div>
+          <p class="field-error dialog-error" id="price-error" role="alert"></p>
+          <div class="dialog-actions">
+            <button class="button button--secondary" id="cancel-price" type="button">Скасувати</button>
+            <button class="button button--primary" type="submit">Зберегти</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <div class="modal-layer" id="photo-dialog" role="dialog" aria-modal="true" aria-labelledby="photo-dialog-title" hidden>
+      <section class="photo-dialog" role="document">
+        <header class="photo-dialog__header">
+          <div><small>Фото лічильника</small><h2 id="photo-dialog-title">Показник</h2></div>
+          <button class="dialog-close" id="photo-dialog-close" type="button" aria-label="Закрити фото">×</button>
+        </header>
+        <img id="photo-dialog-image" alt="">
       </section>
     </div>
 
