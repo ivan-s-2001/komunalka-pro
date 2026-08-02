@@ -135,7 +135,7 @@ export function resolvePrice(entries, period) {
   if (!isBillingPeriod(period) || !Array.isArray(entries)) return null;
 
   return entries
-    .filter((entry) => isBillingPeriod(entry?.effectiveFrom) && entry.effectiveFrom <= period)
+    .filter((entry) => isBillingPeriod(entry?.effectiveFrom))
     .sort((first, second) => first.effectiveFrom.localeCompare(second.effectiveFrom))
     .at(-1) || null;
 }

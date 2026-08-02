@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild app.js --bundle --format=iife --target=es2022 --outfile=app.bundle.js",
+    "build": "esbuild app.js --bundle --format=iife --target=es2022 --minify --outfile=app.bundle.js",
     "test": "node --test tests/logic.test.mjs"
   },
   "devDependencies": {

@@ -38,18 +38,18 @@ test("підтримує крапку, кому та пробіли у числ�
   assert.equal(isDecimalInput("12,3,4"), false);
 });
 
-test("обирає останнє значення ціни, яке вже набуло чинності", () => {
+test("обирає останнє налаштоване значення ціни для будь-якої чернетки", () => {
   const entries = [
     { effectiveFrom: "2025-01", value: "4.32" },
     { effectiveFrom: "2025-07", value: "5.10" },
     { effectiveFrom: "2026-01", value: "5.50" },
   ];
-  assert.deepEqual(resolvePrice(entries, "2025-06"), entries[0]);
-  assert.deepEqual(resolvePrice(entries, "2025-07"), entries[1]);
-  assert.equal(resolvePrice(entries, "2024-12"), null);
+  assert.deepEqual(resolvePrice(entries, "2025-06"), entries[2]);
+  assert.deepEqual(resolvePrice(entries, "2025-07"), entries[2]);
+  assert.deepEqual(resolvePrice(entries, "2024-12"), entries[2]);
 });
 
-test("застосовує датовані ціни до фіксованих, лічильникових і пов’язаних послуг", () => {
+test("застосовує поточні ціни до фіксованих, лічильникових і пов’язаних послуг", () => {
   const pricing = Object.fromEntries(SERVICE_CATALOG.map((service) => [
     service.id,
     { serviceId: service.id, entries: [{ effectiveFrom: "2000-01", value: service.type === "fixed" ? "100" : "10" }] },

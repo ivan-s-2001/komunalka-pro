@@ -101,6 +101,12 @@ export class KomunalkaRepository {
     await transactionDone(transaction);
   }
 
+  async resetAllData() {
+    const transaction = this.database.transaction(STORE_NAMES, "readwrite");
+    STORE_NAMES.forEach((storeName) => transaction.objectStore(storeName).clear());
+    await transactionDone(transaction);
+  }
+
   async getDraft(period) {
     const transaction = this.database.transaction("drafts", "readonly");
     return requestResult(transaction.objectStore("drafts").get(period));

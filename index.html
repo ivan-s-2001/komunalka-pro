@@ -13,8 +13,8 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icons/icon-192.png?v=7" sizes="192x192" type="image/png">
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=7">
-    <link rel="stylesheet" href="./styles.css?v=13">
-    <script defer src="./app.bundle.js?v=13"></script>
+    <link rel="stylesheet" href="./styles.css?v=16">
+    <script defer src="./app.bundle.js?v=16"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -53,7 +53,7 @@
 
           <aside class="editing-banner" id="editing-banner" hidden>
             <span aria-hidden="true"><span class="icon icon--pencil"></span></span>
-            <p><strong>Режим редагування.</strong> Суми перераховано за тарифами, що діють для цього періоду.</p>
+            <p><strong>Режим редагування.</strong> Суми перераховано за поточними тарифами з налаштувань.</p>
           </aside>
 
           <aside class="editing-banner editing-banner--saved" id="saved-banner" hidden>
@@ -173,17 +173,38 @@
         <section class="view" id="view-settings" data-view="settings" aria-labelledby="settings-title" hidden>
           <div class="section-heading">
             <div>
-              <p class="section-kicker">Діє з обраного місяця</p>
-              <h1 id="settings-title">Тарифи</h1>
+              <p class="section-kicker">Керування застосунком</p>
+              <h1 id="settings-title">Налаштування</h1>
             </div>
             <span class="history-count">8 послуг</span>
           </div>
 
           <aside class="info-card settings-note">
             <span class="info-card__icon" aria-hidden="true"><span class="icon icon--circle-dollar"></span></span>
-            <p><strong>Кожна ціна має дату початку.</strong> Нові тарифи впливають на чернетки, але не змінюють уже збережені місяці.</p>
+            <p><strong>Вкажіть актуальні тарифи.</strong> Нові значення застосовуються до чернеток, але не змінюють уже збережені місяці.</p>
           </aside>
+          <h2 class="settings-subtitle">Тарифи та фіксовані суми</h2>
           <div class="pricing-list" id="pricing-list"></div>
+
+          <h2 class="settings-subtitle settings-subtitle--spaced">Застосунок і дані</h2>
+          <div class="settings-actions">
+            <article class="settings-action-card">
+              <span class="settings-action-card__icon" aria-hidden="true"><span class="icon icon--sparkles"></span></span>
+              <div>
+                <h3>Презентація застосунку</h3>
+                <p>Ще раз переглянути короткий вступ і головні можливості.</p>
+              </div>
+              <button class="button button--secondary" id="show-intro-button" type="button">Переглянути</button>
+            </article>
+            <article class="settings-action-card settings-action-card--danger">
+              <span class="settings-action-card__icon" aria-hidden="true"><span class="icon icon--trash"></span></span>
+              <div>
+                <h3>Скинути всі дані</h3>
+                <p>Видалити місяці, фото, чернетки й власні тарифи з цього пристрою.</p>
+              </div>
+              <button class="button button--danger" id="open-reset-data-button" type="button">Скинути дані</button>
+            </article>
+          </div>
         </section>
       </main>
     </div>
@@ -207,9 +228,59 @@
       </button>
       <button class="nav-item" type="button" data-tab="settings" aria-controls="view-settings" aria-selected="false">
         <span class="nav-icon icon icon--settings" aria-hidden="true"></span>
-        <span>Тарифи</span>
+        <span>Налаштування</span>
       </button>
     </nav>
+
+    <div class="modal-layer intro-layer" id="intro-dialog" role="dialog" aria-modal="true" aria-label="Презентація застосунку" hidden>
+      <section class="intro-dialog" role="document">
+        <button class="intro-skip" id="intro-skip-button" type="button">Пропустити</button>
+        <div class="intro-slides" aria-live="polite">
+          <article class="intro-slide" data-intro-slide="0">
+            <div class="intro-visual intro-visual--wallet" aria-hidden="true">
+              <span class="intro-visual__primary"><span class="icon icon--wallet-cards"></span></span>
+              <span class="intro-visual__bubble intro-visual__bubble--top"><span class="icon icon--droplet"></span></span>
+              <span class="intro-visual__bubble intro-visual__bubble--bottom"><span class="icon icon--zap"></span></span>
+            </div>
+            <p class="section-kicker">Комуналка Pro</p>
+            <h2 id="intro-title">Усі платежі в одному місці</h2>
+            <p>Вводьте показники лічильників, оновлюйте тарифи й одразу бачте загальну суму до сплати.</p>
+          </article>
+          <article class="intro-slide" data-intro-slide="1" hidden>
+            <div class="intro-visual intro-visual--meter" aria-hidden="true">
+              <span class="intro-visual__primary"><span class="icon icon--gauge"></span></span>
+              <span class="intro-visual__bubble intro-visual__bubble--top"><span class="icon icon--camera"></span></span>
+              <span class="intro-visual__bubble intro-visual__bubble--bottom"><span class="icon icon--check"></span></span>
+            </div>
+            <p class="section-kicker">Зручно щомісяця</p>
+            <h2>Показники без зайвих записів</h2>
+            <p>Попередні значення переносяться автоматично, а до кожного лічильника можна додати фото.</p>
+          </article>
+          <article class="intro-slide" data-intro-slide="2" hidden>
+            <div class="intro-visual intro-visual--history" aria-hidden="true">
+              <span class="intro-visual__primary"><span class="icon icon--chart"></span></span>
+              <span class="intro-visual__bubble intro-visual__bubble--top"><span class="icon icon--history"></span></span>
+              <span class="intro-visual__bubble intro-visual__bubble--bottom"><span class="icon icon--shield-check"></span></span>
+            </div>
+            <p class="section-kicker">Ваші дані — ваші</p>
+            <h2>Історія й аналітика поруч</h2>
+            <p>Порівнюйте витрати за місяцями. Усе зберігається локально на цьому пристрої й працює офлайн.</p>
+          </article>
+        </div>
+        <div class="intro-footer">
+          <div class="intro-dots" aria-label="Слайди презентації">
+            <button class="intro-dot is-active" type="button" data-intro-dot="0" aria-label="Слайд 1" aria-current="step"></button>
+            <button class="intro-dot" type="button" data-intro-dot="1" aria-label="Слайд 2"></button>
+            <button class="intro-dot" type="button" data-intro-dot="2" aria-label="Слайд 3"></button>
+          </div>
+          <div class="intro-actions">
+            <button class="button button--secondary" id="intro-previous-button" type="button" hidden>Назад</button>
+            <button class="button button--primary" id="intro-next-button" type="button">Далі</button>
+            <button class="button button--primary" id="intro-finish-button" type="button" hidden>Почати роботу</button>
+          </div>
+        </div>
+      </section>
+    </div>
 
     <div class="modal-layer" id="period-dialog" role="dialog" aria-modal="true" aria-labelledby="period-dialog-title" hidden>
       <section class="period-dialog" role="document">
@@ -256,12 +327,11 @@
       <section class="period-dialog" role="document">
         <form class="period-dialog__content" id="price-form">
           <header class="period-dialog__header">
-            <div><p>Історія цін</p><h2 id="price-dialog-title">Додати тариф</h2></div>
+            <div><p>Поточне значення</p><h2 id="price-dialog-title">Змінити тариф</h2></div>
             <button class="dialog-close" id="price-dialog-close" type="button" aria-label="Закрити редагування тарифу"><span class="icon icon--x" aria-hidden="true"></span></button>
           </header>
           <p class="dialog-service-name" id="price-service-name"></p>
-          <div class="dialog-form-grid">
-            <label class="field"><span class="field__label">Діє з місяця</span><input class="field__input" id="price-period" type="month" min="2000-01" required></label>
+          <div class="dialog-form-grid dialog-form-grid--single">
             <label class="field"><span class="field__label" id="price-value-label">Тариф, ₴</span><input class="field__input" id="price-value" type="text" inputmode="decimal" placeholder="0,00" required></label>
           </div>
           <p class="field-error dialog-error" id="price-error" role="alert"></p>
@@ -273,13 +343,27 @@
       </section>
     </div>
 
+    <div class="modal-layer" id="reset-data-dialog" role="alertdialog" aria-modal="true" aria-labelledby="reset-data-title" aria-describedby="reset-data-description" hidden>
+      <section class="confirm-dialog" role="document">
+        <div class="confirm-dialog__content">
+          <div class="dialog-icon dialog-icon--danger" aria-hidden="true"><span class="icon icon--trash"></span></div>
+          <h2 id="reset-data-title">Скинути всі дані?</h2>
+          <p id="reset-data-description">Ця дія назавжди видалить збережені місяці, фото, чернетки та власні тарифи з цього пристрою. Відновити їх буде неможливо.</p>
+          <div class="dialog-actions">
+            <button class="button button--secondary" id="cancel-reset-data-button" type="button">Скасувати</button>
+            <button class="button button--danger" id="confirm-reset-data-button" type="button">Так, видалити</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
     <div class="modal-layer" id="photo-dialog" role="dialog" aria-modal="true" aria-labelledby="photo-dialog-title" hidden>
       <section class="photo-dialog" role="document">
         <header class="photo-dialog__header">
           <div><small>Фото лічильника</small><h2 id="photo-dialog-title">Показник</h2></div>
           <button class="dialog-close" id="photo-dialog-close" type="button" aria-label="Закрити фото"><span class="icon icon--x" aria-hidden="true"></span></button>
         </header>
-        <img id="photo-dialog-image" alt="">
+        <img id="photo-dialog-image" alt="" decoding="async">
       </section>
     </div>
 

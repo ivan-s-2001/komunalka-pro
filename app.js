@@ -79,12 +79,23 @@ const refs = {
   priceForm: document.querySelector("#price-form"),
   priceDialogTitle: document.querySelector("#price-dialog-title"),
   priceServiceName: document.querySelector("#price-service-name"),
-  pricePeriod: document.querySelector("#price-period"),
   priceValue: document.querySelector("#price-value"),
   priceValueLabel: document.querySelector("#price-value-label"),
   priceError: document.querySelector("#price-error"),
   priceDialogClose: document.querySelector("#price-dialog-close"),
   cancelPrice: document.querySelector("#cancel-price"),
+  introDialog: document.querySelector("#intro-dialog"),
+  introSlides: [...document.querySelectorAll("[data-intro-slide]")],
+  introDots: [...document.querySelectorAll("[data-intro-dot]")],
+  introSkipButton: document.querySelector("#intro-skip-button"),
+  introPreviousButton: document.querySelector("#intro-previous-button"),
+  introNextButton: document.querySelector("#intro-next-button"),
+  introFinishButton: document.querySelector("#intro-finish-button"),
+  showIntroButton: document.querySelector("#show-intro-button"),
+  resetDataDialog: document.querySelector("#reset-data-dialog"),
+  openResetDataButton: document.querySelector("#open-reset-data-button"),
+  cancelResetDataButton: document.querySelector("#cancel-reset-data-button"),
+  confirmResetDataButton: document.querySelector("#confirm-reset-data-button"),
   photoDialog: document.querySelector("#photo-dialog"),
   photoDialogTitle: document.querySelector("#photo-dialog-title"),
   photoDialogImage: document.querySelector("#photo-dialog-image"),
@@ -109,6 +120,7 @@ const state = {
   analyticsPeriod: "",
   analyticsService: METER_SERVICE_IDS[0],
   priceEditor: null,
+  introIndex: 0,
 };
 
 let toastTimer = null;
@@ -118,6 +130,13 @@ let pickerYear = Number(state.period.slice(0, 4));
 let serviceRenderVersion = 0;
 let serviceObjectUrls = [];
 let dialogObjectUrl = "";
+let renderedModeKey = "";
+const serviceViewRefs = new Map();
+const deferredViews = {
+  history: true,
+  analytics: true,
+  settings: true,
+};
 
 function getLatestCompletedPeriod() {
   const date = new Date();
@@ -135,6 +154,10 @@ function createElement(tag, className, text) {
   if (className) element.className = className;
   if (text !== undefined) element.textContent = text;
   return element;
+}
+
+function updateText(element, value) {
+  if (element.textContent !== value) element.textContent = value;
 }
 
 function createIcon(name, className = "") {
@@ -155,7 +178,7 @@ function createSvgElement(tag, attributes = {}, text = "") {
 }
 
 function updateModalState() {
-  const hasOpenModal = [refs.periodDialog, refs.newMonthDialog, refs.priceDialog, refs.photoDialog]
+  const hasOpenModal = [refs.introDialog, refs.periodDialog, refs.newMonthDialog, refs.priceDialog, refs.resetDataDialog, refs.photoDialog]
     .some((modal) => !modal.hidden);
   document.body.classList.toggle("has-open-modal", hasOpenModal);
 }
@@ -277,7 +300,6 @@ async function loadPeriod(period, { createIfMissing = true } = {}) {
   refreshItems();
   updateBillingPeriod();
   await renderServices();
-  renderComputedValues();
 }
 
 function scheduleDraftSave() {
@@ -359,6 +381,8 @@ async function renderPhotoControl(container, item, version) {
     const image = document.createElement("img");
     image.src = url;
     image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
     const previewLabel = createElement("span", "photo-preview__label");
     previewLabel.append(createIcon("eye"), document.createTextNode("Переглянути"));
     previewButton.append(image, previewLabel);
@@ -403,9 +427,10 @@ async function renderPhotoControl(container, item, version) {
 async function renderServices() {
   const version = ++serviceRenderVersion;
   clearServiceObjectUrls();
-  refs.services.replaceChildren();
+  serviceViewRefs.clear();
 
-  const photoPromises = [];
+  const fragment = document.createDocumentFragment();
+  const photoJobs = [];
   state.items.forEach((item, index) => {
     const card = createElement("article", "service-card");
     card.dataset.index = String(index);
@@ -428,27 +453,25 @@ async function renderServices() {
 
     const editable = state.mode !== "saved";
     const fields = createElement("div", item.type === "meter" ? "fields-grid fields-grid--meter" : "fields-grid");
-    const effectiveLabel = item.priceEffectiveFrom
-      ? `діє з ${formatBillingPeriod(item.priceEffectiveFrom)}`
-      : "не задано";
 
     if (item.type === "fixed") {
-      fields.append(createField({ label: `Сума, ₴ · ${effectiveLabel}`, value: item.sum, serviceId: item.id, field: "sum", readOnly: true }));
+      fields.append(createField({ label: "Сума, ₴", value: item.sum, serviceId: item.id, field: "sum", readOnly: true }));
     } else if (item.type === "meter") {
       fields.append(
         createField({ label: "Було", value: item.prev, serviceId: item.id, field: "prev", readOnly: !editable }),
         createField({ label: "Стало", value: item.curr, serviceId: item.id, field: "curr", placeholder: "Введіть показник", readOnly: !editable }),
-        createField({ label: `Тариф, ₴ · ${effectiveLabel}`, value: item.tariff, serviceId: item.id, field: "tariff", readOnly: true }),
+        createField({ label: "Тариф, ₴", value: item.tariff, serviceId: item.id, field: "tariff", readOnly: true }),
       );
     } else {
-      fields.append(createField({ label: `Тариф, ₴ · ${effectiveLabel}`, value: item.tariff, serviceId: item.id, field: "tariff", readOnly: true }));
+      fields.append(createField({ label: "Тариф, ₴", value: item.tariff, serviceId: item.id, field: "tariff", readOnly: true }));
       fields.append(createElement("p", "linked-note", "Обсяг автоматично береться з показників гарячої води."));
     }
     card.append(fields);
 
+    let usageValue = null;
     if (item.type !== "fixed") {
       const usage = createElement("div", "usage-row");
-      const usageValue = createElement("strong", "", "0");
+      usageValue = createElement("strong", "", "0");
       usageValue.dataset.role = "usage";
       usage.append(createElement("span", "", "Використано"), usageValue);
       card.append(usage);
@@ -458,46 +481,33 @@ async function renderServices() {
       const photoArea = createElement("div", "meter-photo");
       photoArea.append(createElement("p", "photo-loading", "Завантаження фото…"));
       card.append(photoArea);
-      photoPromises.push(renderPhotoControl(photoArea, item, version));
+      photoJobs.push(() => renderPhotoControl(photoArea, item, version));
     }
 
     const error = createElement("p", "field-error");
     error.dataset.role = "error";
     error.setAttribute("role", "alert");
     card.append(error);
-    refs.services.append(card);
+    serviceViewRefs.set(item.id, {
+      card,
+      error,
+      inputs: [...fields.querySelectorAll("input")],
+      serviceTotal,
+      usage: usageValue,
+    });
+    fragment.append(card);
   });
 
-  refs.servicesCount.textContent = String(SERVICE_CATALOG.length);
+  refs.services.replaceChildren(fragment);
+  updateText(refs.servicesCount, String(SERVICE_CATALOG.length));
   renderComputedValues();
-  await Promise.all(photoPromises);
+  await Promise.all(photoJobs.map((renderPhoto) => renderPhoto()));
 }
 
-function renderComputedValues() {
-  state.calculation = calculateState(state.items);
-  const payableTotal = state.mode === "saved" && state.record
-    ? state.record.payableTotal
-    : state.calculation.roundedTotal;
-  refs.total.textContent = formatMoney(payableTotal);
-  const message = state.mode === "saved" && state.record
-    ? state.record.message
-    : buildPaymentMessage(state.items, state.calculation);
-  if (refs.message.value !== message) refs.message.value = message;
-
-  state.calculation.entries.forEach((entry) => {
-    const item = state.items[entry.index];
-    const card = refs.services.querySelector(`.service-card[data-service-id="${item.id}"]`);
-    if (!card) return;
-    const serviceTotal = card.querySelector('[data-role="service-total"]');
-    serviceTotal.textContent = formatMoney(entry.amount);
-    const usage = card.querySelector('[data-role="usage"]');
-    if (usage) usage.textContent = `${formatNumber(entry.usage)} ${item.unit}`;
-    const errorText = state.mode === "saved" ? "" : validateItem(item);
-    const error = card.querySelector('[data-role="error"]');
-    error.textContent = errorText;
-    card.classList.toggle("has-error", Boolean(errorText));
-    card.querySelectorAll("input").forEach((input) => input.setAttribute("aria-invalid", errorText ? "true" : "false"));
-  });
+function renderModeControls() {
+  const modeKey = `${state.mode}:${state.period}`;
+  if (modeKey === renderedModeKey) return;
+  renderedModeKey = modeKey;
 
   refs.editingBanner.hidden = state.mode !== "editing";
   refs.savedBanner.hidden = state.mode !== "saved";
@@ -509,14 +519,43 @@ function renderComputedValues() {
 
   if (state.mode === "saved") {
     refs.saveButton.replaceChildren(createIcon("pencil"), document.createTextNode("Редагувати місяць"));
-    refs.liveBadge.textContent = "Збережено";
+    updateText(refs.liveBadge, "Збережено");
   } else if (state.mode === "editing") {
     refs.saveButton.replaceChildren(createIcon("check"), document.createTextNode("Оновити місяць"));
-    refs.liveBadge.textContent = "Чернетка змін";
+    updateText(refs.liveBadge, "Чернетка змін");
   } else {
     refs.saveButton.replaceChildren(createIcon("check"), document.createTextNode("Зберегти місяць"));
-    refs.liveBadge.textContent = "Автозбереження";
+    updateText(refs.liveBadge, "Автозбереження");
   }
+}
+
+function renderComputedValues() {
+  const payableTotal = state.mode === "saved" && state.record
+    ? state.record.payableTotal
+    : state.calculation.roundedTotal;
+  updateText(refs.total, formatMoney(payableTotal));
+  const message = state.mode === "saved" && state.record
+    ? state.record.message
+    : buildPaymentMessage(state.items, state.calculation);
+  if (refs.message.value !== message) refs.message.value = message;
+
+  state.calculation.entries.forEach((entry) => {
+    const item = state.items[entry.index];
+    const view = serviceViewRefs.get(item.id);
+    if (!view) return;
+    updateText(view.serviceTotal, formatMoney(entry.amount));
+    if (view.usage) updateText(view.usage, `${formatNumber(entry.usage)} ${item.unit}`);
+    const errorText = state.mode === "saved" ? "" : validateItem(item);
+    updateText(view.error, errorText);
+    const hasError = Boolean(errorText);
+    view.card.classList.toggle("has-error", hasError);
+    const ariaInvalid = hasError ? "true" : "false";
+    view.inputs.forEach((input) => {
+      if (input.getAttribute("aria-invalid") !== ariaInvalid) input.setAttribute("aria-invalid", ariaInvalid);
+    });
+  });
+
+  renderModeControls();
 }
 
 function hasValidationErrors() {
@@ -540,11 +579,10 @@ async function saveMonth() {
     state.record = committed;
     state.draft = null;
     state.mode = "saved";
+    deferredViews.history = true;
+    deferredViews.analytics = true;
     refreshItems();
     await renderServices();
-    renderHistory();
-    renderAnalytics();
-    renderPeriodPicker();
     showToast(previousSavedAt ? "Місяць оновлено" : "Місяць збережено в історії", "success");
   } catch (error) {
     console.error(error);
@@ -583,6 +621,8 @@ async function beginEdit(record = state.record) {
 async function cancelEdit() {
   if (state.mode !== "editing" || !state.record) return;
   try {
+    window.clearTimeout(persistenceTimer);
+    persistenceTimer = null;
     await state.repository.discardDraft(state.period, METER_SERVICE_IDS);
     state.draft = null;
     state.mode = "saved";
@@ -720,6 +760,7 @@ function renderHistory() {
     article.append(toggle, details);
     refs.historyList.append(article);
   });
+  deferredViews.history = false;
 }
 
 function pluralizeMonths(count) {
@@ -848,6 +889,7 @@ function renderAnalytics() {
   if (!years.length) {
     refs.analyticsContent.hidden = true;
     refs.analyticsEmpty.hidden = false;
+    deferredViews.analytics = false;
     return;
   }
   refs.analyticsContent.hidden = false;
@@ -879,14 +921,14 @@ function renderAnalytics() {
     analytics.usageByService[state.analyticsService] || [],
     SERVICE_CATALOG.find((service) => service.id === state.analyticsService),
   );
+  deferredViews.analytics = false;
 }
 
 function renderPricing() {
   refs.pricingList.replaceChildren();
   SERVICE_CATALOG.forEach((service) => {
     const pricing = state.pricing[service.id] || { serviceId: service.id, entries: [] };
-    const entries = [...pricing.entries].sort((first, second) => second.effectiveFrom.localeCompare(first.effectiveFrom));
-    const active = resolvePrice(pricing.entries, state.period);
+    const current = resolvePrice(pricing.entries, state.period);
     const card = createElement("article", "pricing-card");
     const header = createElement("div", "pricing-card__header");
     const identity = createElement("div", "service-identity");
@@ -896,57 +938,35 @@ function renderPricing() {
     const meta = createElement("div", "service-meta");
     meta.append(
       createElement("h2", "", service.name),
-      createElement("p", "", service.type === "fixed" ? "Історія фіксованих сум" : "Історія тарифів"),
+      createElement("p", "", service.type === "fixed" ? "Фіксована сума" : "Тариф за одиницю"),
     );
     identity.append(icon, meta);
     const activePrice = createElement("div", "active-price");
-    activePrice.append(createElement("small", "", "Для обраного місяця"), createElement("strong", "", formatMoney(active?.value || 0)));
+    activePrice.append(createElement("small", "", "Поточне значення"), createElement("strong", "", formatMoney(current?.value || 0)));
     header.append(identity, activePrice);
-
-    const list = createElement("div", "price-history");
-    entries.forEach((entry) => {
-      const row = createElement("div", "price-row");
-      const label = createElement("div", "");
-      label.append(createElement("strong", "", formatMoney(entry.value)), createElement("small", "", `з ${formatBillingPeriod(entry.effectiveFrom)}`));
-      const actions = createElement("div", "price-row__actions");
-      const edit = createElement("button", "icon-button");
-      edit.append(createIcon("pencil"));
-      edit.type = "button";
-      edit.setAttribute("aria-label", `Редагувати ціну ${formatBillingPeriod(entry.effectiveFrom)}`);
-      edit.addEventListener("click", () => openPriceDialog(service.id, entry.effectiveFrom));
-      const remove = createElement("button", "icon-button icon-button--danger");
-      remove.append(createIcon("trash"));
-      remove.type = "button";
-      remove.disabled = entries.length === 1;
-      remove.setAttribute("aria-label", `Видалити ціну ${formatBillingPeriod(entry.effectiveFrom)}`);
-      remove.addEventListener("click", () => deletePriceEntry(service.id, entry.effectiveFrom));
-      actions.append(edit, remove);
-      row.append(label, actions);
-      list.append(row);
-    });
-    const add = createElement("button", "mini-button pricing-add");
-    add.append(createIcon("plus"), document.createTextNode("Додати нове значення"));
-    add.type = "button";
-    add.addEventListener("click", () => openPriceDialog(service.id));
-    card.append(header, list, add);
+    const edit = createElement("button", "mini-button pricing-edit");
+    edit.append(createIcon("pencil"), document.createTextNode("Змінити значення"));
+    edit.type = "button";
+    edit.addEventListener("click", () => openPriceDialog(service.id));
+    card.append(header, edit);
     refs.pricingList.append(card);
   });
+  deferredViews.settings = false;
 }
 
-function openPriceDialog(serviceId, effectiveFrom = "") {
+function openPriceDialog(serviceId) {
   const service = SERVICE_CATALOG.find((candidate) => candidate.id === serviceId);
   const entries = state.pricing[serviceId]?.entries || [];
-  const existing = entries.find((entry) => entry.effectiveFrom === effectiveFrom);
-  state.priceEditor = { serviceId, originalPeriod: effectiveFrom };
-  refs.priceDialogTitle.textContent = existing ? "Редагувати значення" : "Додати значення";
+  const current = resolvePrice(entries, state.period);
+  state.priceEditor = { serviceId };
+  refs.priceDialogTitle.textContent = service.type === "fixed" ? "Змінити суму" : "Змінити тариф";
   refs.priceServiceName.replaceChildren(createIcon(getServiceIconName(service.id)), document.createTextNode(service.name));
   refs.priceValueLabel.textContent = service.type === "fixed" ? "Сума, ₴" : "Тариф, ₴";
-  refs.pricePeriod.value = existing?.effectiveFrom || state.period;
-  refs.priceValue.value = existing?.value || "";
+  refs.priceValue.value = current?.value || "";
   refs.priceError.textContent = "";
   refs.priceDialog.hidden = false;
   updateModalState();
-  window.requestAnimationFrame(() => refs.pricePeriod.focus());
+  window.requestAnimationFrame(() => refs.priceValue.focus());
 }
 
 function closePriceDialog() {
@@ -959,27 +979,16 @@ async function savePriceEntry(event) {
   event.preventDefault();
   const editor = state.priceEditor;
   if (!editor) return;
-  const period = refs.pricePeriod.value;
   const value = refs.priceValue.value.trim();
-  const pricing = state.pricing[editor.serviceId];
-  if (!isBillingPeriod(period)) {
-    refs.priceError.textContent = "Оберіть коректний місяць";
-    return;
-  }
   if (!value || !isDecimalInput(value)) {
     refs.priceError.textContent = "Введіть число, наприклад 125,50";
     return;
   }
-  if (pricing.entries.some((entry) => entry.effectiveFrom === period && entry.effectiveFrom !== editor.originalPeriod)) {
-    refs.priceError.textContent = "Для цього місяця вже є значення";
-    return;
-  }
 
-  const entries = pricing.entries
-    .filter((entry) => entry.effectiveFrom !== editor.originalPeriod)
-    .concat({ effectiveFrom: period, value })
-    .sort((first, second) => first.effectiveFrom.localeCompare(second.effectiveFrom));
-  const updated = { serviceId: editor.serviceId, entries };
+  const updated = {
+    serviceId: editor.serviceId,
+    entries: [{ effectiveFrom: "2000-01", value }],
+  };
   try {
     await state.repository.putPricing(updated);
     state.pricing[editor.serviceId] = updated;
@@ -989,31 +998,9 @@ async function savePriceEntry(event) {
       refreshItems();
       await renderServices();
     }
-    showToast("Історію цін оновлено", "success");
+    showToast("Значення оновлено", "success");
   } catch {
     refs.priceError.textContent = "Не вдалося зберегти значення";
-  }
-}
-
-async function deletePriceEntry(serviceId, effectiveFrom) {
-  const pricing = state.pricing[serviceId];
-  if (!pricing || pricing.entries.length <= 1) return;
-  if (!window.confirm(`Видалити ціну, що діє з ${formatBillingPeriod(effectiveFrom)}?`)) return;
-  const updated = {
-    serviceId,
-    entries: pricing.entries.filter((entry) => entry.effectiveFrom !== effectiveFrom),
-  };
-  try {
-    await state.repository.putPricing(updated);
-    state.pricing[serviceId] = updated;
-    renderPricing();
-    if (state.mode !== "saved") {
-      refreshItems();
-      await renderServices();
-    }
-    showToast("Значення видалено", "success");
-  } catch {
-    showToast("Не вдалося видалити значення", "error");
   }
 }
 
@@ -1104,6 +1091,81 @@ function closePhotoDialog() {
   updateModalState();
 }
 
+function renderIntroSlide(index) {
+  state.introIndex = Math.max(0, Math.min(index, refs.introSlides.length - 1));
+  refs.introSlides.forEach((slide, slideIndex) => {
+    slide.hidden = slideIndex !== state.introIndex;
+  });
+  refs.introDots.forEach((dot, dotIndex) => {
+    const active = dotIndex === state.introIndex;
+    dot.classList.toggle("is-active", active);
+    if (active) dot.setAttribute("aria-current", "step");
+    else dot.removeAttribute("aria-current");
+  });
+  const isFirst = state.introIndex === 0;
+  const isLast = state.introIndex === refs.introSlides.length - 1;
+  refs.introPreviousButton.hidden = isFirst;
+  refs.introNextButton.hidden = isLast;
+  refs.introFinishButton.hidden = !isLast;
+}
+
+function openIntro() {
+  renderIntroSlide(0);
+  refs.introDialog.hidden = false;
+  updateModalState();
+  window.requestAnimationFrame(() => refs.introSkipButton.focus());
+}
+
+async function closeIntro() {
+  refs.introDialog.hidden = true;
+  updateModalState();
+  try {
+    await state.repository?.setMeta("introCompleted", true);
+  } catch {
+    showToast("Не вдалося зберегти стан презентації", "warning");
+  }
+}
+
+function openResetDataDialog() {
+  refs.resetDataDialog.hidden = false;
+  updateModalState();
+  window.requestAnimationFrame(() => refs.cancelResetDataButton.focus());
+}
+
+function closeResetDataDialog() {
+  if (refs.confirmResetDataButton.disabled) return;
+  refs.resetDataDialog.hidden = true;
+  updateModalState();
+  refs.openResetDataButton.focus({ preventScroll: true });
+}
+
+async function resetAllData() {
+  const defaultLabel = refs.confirmResetDataButton.textContent;
+  refs.confirmResetDataButton.disabled = true;
+  refs.cancelResetDataButton.disabled = true;
+  refs.confirmResetDataButton.textContent = "Видалення…";
+  window.clearTimeout(persistenceTimer);
+  persistenceTimer = null;
+  state.draft = null;
+
+  try {
+    await state.repository.resetAllData();
+    try {
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+      // IndexedDB є основним сховищем; його вже успішно очищено.
+    }
+    state.repository.close();
+    window.location.reload();
+  } catch (error) {
+    console.error(error);
+    refs.confirmResetDataButton.disabled = false;
+    refs.cancelResetDataButton.disabled = false;
+    refs.confirmResetDataButton.textContent = defaultLabel;
+    showToast("Не вдалося скинути дані", "error");
+  }
+}
+
 async function copyMessage() {
   const text = refs.message.value;
   let copied = false;
@@ -1134,9 +1196,9 @@ function activateTab(name) {
   refs.views.forEach((view) => {
     view.hidden = view.dataset.view !== name;
   });
-  if (name === "history") renderHistory();
-  if (name === "analytics") renderAnalytics();
-  if (name === "settings") renderPricing();
+  if (name === "history" && deferredViews.history) renderHistory();
+  if (name === "analytics" && deferredViews.analytics) renderAnalytics();
+  if (name === "settings" && deferredViews.settings) renderPricing();
   window.scrollTo(0, 0);
 }
 
@@ -1179,9 +1241,7 @@ async function initialize() {
     state.period = isSelectablePeriod(storedPeriod) ? storedPeriod : LATEST_COMPLETED_PERIOD;
     state.analyticsYear = state.records.map((record) => record.period.slice(0, 4)).sort().at(-1) || state.period.slice(0, 4);
     await loadPeriod(state.period);
-    renderHistory();
-    renderAnalytics();
-    renderPricing();
+    if (!(await state.repository.getMeta("introCompleted"))) openIntro();
   } catch (error) {
     console.error(error);
     showFatalError();
@@ -1271,6 +1331,26 @@ refs.priceDialog.addEventListener("click", (event) => {
   if (event.target === refs.priceDialog) closePriceDialog();
 });
 refs.priceDialog.addEventListener("keydown", (event) => handleModalKeyboard(event, refs.priceDialog, closePriceDialog));
+
+refs.showIntroButton.addEventListener("click", openIntro);
+refs.introSkipButton.addEventListener("click", closeIntro);
+refs.introPreviousButton.addEventListener("click", () => renderIntroSlide(state.introIndex - 1));
+refs.introNextButton.addEventListener("click", () => renderIntroSlide(state.introIndex + 1));
+refs.introFinishButton.addEventListener("click", closeIntro);
+refs.introDots.forEach((dot) => dot.addEventListener("click", () => renderIntroSlide(Number(dot.dataset.introDot))));
+refs.introDialog.addEventListener("click", (event) => {
+  if (event.target === refs.introDialog) closeIntro();
+});
+refs.introDialog.addEventListener("keydown", (event) => handleModalKeyboard(event, refs.introDialog, closeIntro));
+
+refs.openResetDataButton.addEventListener("click", openResetDataDialog);
+refs.cancelResetDataButton.addEventListener("click", closeResetDataDialog);
+refs.confirmResetDataButton.addEventListener("click", resetAllData);
+refs.resetDataDialog.addEventListener("click", (event) => {
+  if (event.target === refs.resetDataDialog) closeResetDataDialog();
+});
+refs.resetDataDialog.addEventListener("keydown", (event) => handleModalKeyboard(event, refs.resetDataDialog, closeResetDataDialog));
+
 refs.photoDialogClose.addEventListener("click", closePhotoDialog);
 refs.photoDialog.addEventListener("click", (event) => {
   if (event.target === refs.photoDialog) closePhotoDialog();
@@ -1286,7 +1366,7 @@ if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
     window.location.reload();
   });
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js?v=13", { updateViaCache: "none" }).catch(() => {
+    navigator.serviceWorker.register("./service-worker.js?v=16", { updateViaCache: "none" }).catch(() => {
       showToast("Офлайн-режим тимчасово недоступний", "warning");
     });
   });
