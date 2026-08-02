@@ -1160,13 +1160,18 @@ main {
 }
 
 .photo-actions {
-  display: flex;
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
   gap: 8px;
-  flex-wrap: wrap;
 }
 
 .mini-button {
+  display: inline-flex;
   min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
   border-radius: 11px;
@@ -1175,6 +1180,10 @@ main {
   cursor: pointer;
   font-size: 0.67rem;
   font-weight: 780;
+}
+
+.photo-actions .mini-button {
+  width: 100%;
 }
 
 .mini-button--danger {
@@ -2003,15 +2012,7 @@ body {
 }
 
 .brand-mark::after {
-  position: absolute;
-  top: 3px;
-  right: 6px;
-  left: 6px;
-  height: 13px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.52), transparent);
-  content: "";
-  opacity: 0.7;
+  display: none;
 }
 
 .brand-mark .icon {

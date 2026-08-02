@@ -1665,7 +1665,7 @@ ${meterReadings}
       window.location.reload();
     });
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./service-worker.js?v=8", { updateViaCache: "none" }).catch(() => {
+      navigator.serviceWorker.register("./service-worker.js?v=9", { updateViaCache: "none" }).catch(() => {
         showToast("\u041E\u0444\u043B\u0430\u0439\u043D-\u0440\u0435\u0436\u0438\u043C \u0442\u0438\u043C\u0447\u0430\u0441\u043E\u0432\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0438\u0439", "warning");
       });
     });
