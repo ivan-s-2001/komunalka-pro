@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Локальний розрахунок комунальних платежів, показників лічильників та історії нарахувань.">
+    <meta name="theme-color" content="#f3f7f5" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#071511" media="(prefers-color-scheme: dark)">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Комуналка Pro">
+    <title>Комуналка Pro</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png">
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="brand-row">
+          <a class="brand" href="./" aria-label="Комуналка Pro — головна">
+            <img src="./icons/icon-192.png" alt="" width="44" height="44">
+            <span>
+              <strong>Комуналка</strong>
+              <small>PRO</small>
+            </span>
+          </a>
+          <button class="install-button" id="install-button" type="button" hidden>
+            <span aria-hidden="true">↓</span>
+            Встановити
+          </button>
+        </div>
+
+        <section class="total-card" aria-labelledby="billing-month">
+          <div class="total-card__glow" aria-hidden="true"></div>
+          <p class="eyebrow" id="billing-month">Нарахування за поточний період</p>
+          <div class="total-row">
+            <div>
+              <p class="total-label">Разом до сплати</p>
+              <p class="total-value" id="total-value">0,00 ₴</p>
+            </div>
+            <div class="total-mark" aria-hidden="true">✓</div>
+          </div>
+          <div class="total-footer">
+            <span><b id="services-count">8</b> послуг</span>
+            <span class="privacy-note"><i aria-hidden="true"></i> Дані лише на цьому пристрої</span>
+          </div>
+        </section>
+      </header>
+
+      <main>
+        <section class="view" id="view-calculation" data-view="calculation" aria-labelledby="calculation-title">
+          <div class="section-heading">
+            <div>
+              <p class="section-kicker">Щомісячні витрати</p>
+              <h1 id="calculation-title">Розрахунок</h1>
+            </div>
+            <span class="live-badge"><i aria-hidden="true"></i> Автозбереження</span>
+          </div>
+
+          <div class="services" id="services-list"></div>
+
+          <div class="actions-card">
+            <button class="button button--primary" id="save-month-button" type="button">
+              <span aria-hidden="true">✓</span>
+              Зберегти місяць
+            </button>
+            <button class="button button--secondary" id="new-month-button" type="button">
+              <span aria-hidden="true">↻</span>
+              Новий місяць
+            </button>
+          </div>
+        </section>
+
+        <section class="view" id="view-message" data-view="message" aria-labelledby="message-title" hidden>
+          <div class="section-heading">
+            <div>
+              <p class="section-kicker">Готово до надсилання</p>
+              <h1 id="message-title">Повідомлення</h1>
+            </div>
+            <span class="message-status"><span aria-hidden="true">✦</span> Оновлюється автоматично</span>
+          </div>
+
+          <article class="message-card">
+            <div class="message-card__top">
+              <div>
+                <span class="message-avatar" aria-hidden="true">П</span>
+                <div>
+                  <strong>Підсумок нарахувань</strong>
+                  <small>Можна одразу скопіювати</small>
+                </div>
+              </div>
+              <span class="ready-dot" aria-label="Повідомлення готове"></span>
+            </div>
+            <label class="sr-only" for="payment-message">Текст повідомлення з нарахуваннями</label>
+            <textarea id="payment-message" readonly></textarea>
+            <button class="button button--primary copy-button" id="copy-message-button" type="button">
+              <span aria-hidden="true">▤</span>
+              Копіювати повідомлення
+            </button>
+          </article>
+
+          <aside class="info-card">
+            <span class="info-card__icon" aria-hidden="true">⌁</span>
+            <p><strong>Приватність понад усе.</strong> Повідомлення формується безпосередньо на вашому пристрої та нікуди не надсилається.</p>
+          </aside>
+        </section>
+
+        <section class="view" id="view-history" data-view="history" aria-labelledby="history-title" hidden>
+          <div class="section-heading">
+            <div>
+              <p class="section-kicker">Збережені періоди</p>
+              <h1 id="history-title">Історія</h1>
+            </div>
+            <span class="history-count" id="history-count">0 місяців</span>
+          </div>
+
+          <div class="history-list" id="history-list"></div>
+          <div class="empty-state" id="history-empty">
+            <div class="empty-state__icon" aria-hidden="true">◷</div>
+            <h2>Історія поки порожня</h2>
+            <p>Заповніть показники та натисніть «Зберегти місяць» — підсумок з’явиться тут.</p>
+            <button class="button button--secondary" type="button" data-go-to="calculation">Перейти до розрахунку</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <nav class="bottom-nav" aria-label="Основна навігація">
+      <button class="nav-item is-active" type="button" data-tab="calculation" aria-controls="view-calculation" aria-selected="true">
+        <span class="nav-icon" aria-hidden="true">⌁</span>
+        <span>Розрахунок</span>
+      </button>
+      <button class="nav-item" type="button" data-tab="message" aria-controls="view-message" aria-selected="false">
+        <span class="nav-icon" aria-hidden="true">▤</span>
+        <span>Повідомлення</span>
+      </button>
+      <button class="nav-item" type="button" data-tab="history" aria-controls="view-history" aria-selected="false">
+        <span class="nav-icon" aria-hidden="true">◷</span>
+        <span>Історія</span>
+      </button>
+    </nav>
+
+    <dialog class="confirm-dialog" id="new-month-dialog" aria-labelledby="new-month-title">
+      <form method="dialog">
+        <div class="dialog-icon" aria-hidden="true">↻</div>
+        <h2 id="new-month-title">Почати новий місяць?</h2>
+        <p>Поточні показники лічильників стануть попередніми, а поля «Стало» очистяться. Спочатку збережіть місяць, якщо він завершений.</p>
+        <div class="dialog-actions">
+          <button class="button button--secondary" value="cancel">Скасувати</button>
+          <button class="button button--primary" id="confirm-new-month" value="confirm">Продовжити</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <noscript>
+      <div class="noscript">Для роботи «Комуналка Pro» потрібно увімкнути JavaScript.</div>
+    </noscript>
+  </body>
+</html>
