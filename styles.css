@@ -1814,18 +1814,31 @@ main {
   }
 
   .total-card {
-    padding: 21px;
+    padding: 17px 18px;
   }
 
   .period-row {
     align-items: flex-start;
     flex-direction: column;
+    gap: 0;
+  }
+
+  .total-card .eyebrow {
+    display: none;
   }
 
   .period-picker {
     width: 100%;
     max-width: none;
     justify-content: space-between;
+  }
+
+  .total-row {
+    margin: 16px 0 13px;
+  }
+
+  .total-footer {
+    padding-top: 11px;
   }
 
   .period-dialog {

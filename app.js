@@ -89,7 +89,6 @@ const refs = {
   photoDialogTitle: document.querySelector("#photo-dialog-title"),
   photoDialogImage: document.querySelector("#photo-dialog-image"),
   photoDialogClose: document.querySelector("#photo-dialog-close"),
-  installButton: document.querySelector("#install-button"),
   toast: document.querySelector("#toast"),
   tabs: [...document.querySelectorAll("[data-tab]")],
   views: [...document.querySelectorAll("[data-view]")],
@@ -112,7 +111,6 @@ const state = {
   priceEditor: null,
 };
 
-let deferredInstallPrompt = null;
 let toastTimer = null;
 let persistenceTimer = null;
 let computedFrame = null;
@@ -1279,25 +1277,6 @@ refs.photoDialog.addEventListener("click", (event) => {
 });
 refs.photoDialog.addEventListener("keydown", (event) => handleModalKeyboard(event, refs.photoDialog, closePhotoDialog));
 
-window.addEventListener("beforeinstallprompt", (event) => {
-  event.preventDefault();
-  deferredInstallPrompt = event;
-  refs.installButton.hidden = false;
-});
-refs.installButton.addEventListener("click", async () => {
-  if (!deferredInstallPrompt) return;
-  deferredInstallPrompt.prompt();
-  await deferredInstallPrompt.userChoice;
-  deferredInstallPrompt = null;
-  refs.installButton.hidden = true;
-});
-window.addEventListener("appinstalled", () => {
-  deferredInstallPrompt = null;
-  refs.installButton.hidden = true;
-  showToast("Комуналка Pro встановлена", "success");
-});
-if (window.matchMedia("(display-mode: standalone)").matches) refs.installButton.hidden = true;
-
 if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
   const hadController = Boolean(navigator.serviceWorker.controller);
   let reloading = false;
@@ -1307,7 +1286,7 @@ if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
     window.location.reload();
   });
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js?v=12", { updateViaCache: "none" }).catch(() => {
+    navigator.serviceWorker.register("./service-worker.js?v=13", { updateViaCache: "none" }).catch(() => {
       showToast("Офлайн-режим тимчасово недоступний", "warning");
     });
   });

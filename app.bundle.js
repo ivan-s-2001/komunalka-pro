@@ -560,7 +560,6 @@ ${meterReadings}
     photoDialogTitle: document.querySelector("#photo-dialog-title"),
     photoDialogImage: document.querySelector("#photo-dialog-image"),
     photoDialogClose: document.querySelector("#photo-dialog-close"),
-    installButton: document.querySelector("#install-button"),
     toast: document.querySelector("#toast"),
     tabs: [...document.querySelectorAll("[data-tab]")],
     views: [...document.querySelectorAll("[data-view]")]
@@ -581,7 +580,6 @@ ${meterReadings}
     analyticsService: METER_SERVICE_IDS[0],
     priceEditor: null
   };
-  var deferredInstallPrompt = null;
   var toastTimer = null;
   var persistenceTimer = null;
   var computedFrame = null;
@@ -1638,24 +1636,6 @@ ${meterReadings}
     if (event.target === refs.photoDialog) closePhotoDialog();
   });
   refs.photoDialog.addEventListener("keydown", (event) => handleModalKeyboard(event, refs.photoDialog, closePhotoDialog));
-  window.addEventListener("beforeinstallprompt", (event) => {
-    event.preventDefault();
-    deferredInstallPrompt = event;
-    refs.installButton.hidden = false;
-  });
-  refs.installButton.addEventListener("click", async () => {
-    if (!deferredInstallPrompt) return;
-    deferredInstallPrompt.prompt();
-    await deferredInstallPrompt.userChoice;
-    deferredInstallPrompt = null;
-    refs.installButton.hidden = true;
-  });
-  window.addEventListener("appinstalled", () => {
-    deferredInstallPrompt = null;
-    refs.installButton.hidden = true;
-    showToast("\u041A\u043E\u043C\u0443\u043D\u0430\u043B\u043A\u0430 Pro \u0432\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430", "success");
-  });
-  if (window.matchMedia("(display-mode: standalone)").matches) refs.installButton.hidden = true;
   if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
     const hadController = Boolean(navigator.serviceWorker.controller);
     let reloading = false;
@@ -1665,7 +1645,7 @@ ${meterReadings}
       window.location.reload();
     });
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./service-worker.js?v=12", { updateViaCache: "none" }).catch(() => {
+      navigator.serviceWorker.register("./service-worker.js?v=13", { updateViaCache: "none" }).catch(() => {
         showToast("\u041E\u0444\u043B\u0430\u0439\u043D-\u0440\u0435\u0436\u0438\u043C \u0442\u0438\u043C\u0447\u0430\u0441\u043E\u0432\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0438\u0439", "warning");
       });
     });
