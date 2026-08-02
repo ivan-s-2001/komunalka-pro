@@ -4,31 +4,31 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="Локальний розрахунок комунальних платежів, показників лічильників та історії нарахувань.">
-    <meta name="theme-color" content="#f3f7f5" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#071511" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#eaf3ff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#06101f" media="(prefers-color-scheme: dark)">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Комуналка Pro">
     <title>Комуналка Pro</title>
     <link rel="manifest" href="./manifest.webmanifest">
-    <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png">
-    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="./styles.css?v=5">
-    <script type="module" src="./app.js?v=5"></script>
+    <link rel="icon" href="./icons/icon-192.png?v=7" sizes="192x192" type="image/png">
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=7">
+    <link rel="stylesheet" href="./styles.css?v=8">
+    <script defer src="./app.bundle.js?v=8"></script>
   </head>
   <body>
     <div class="app-shell">
       <header class="app-header">
         <div class="brand-row">
           <a class="brand" href="./" aria-label="Комуналка Pro — головна">
-            <img src="./icons/icon-192.png" alt="" width="44" height="44">
+            <span class="brand-mark" aria-hidden="true"><span class="icon icon--gauge"></span></span>
             <span>
               <strong>Комуналка</strong>
               <small>PRO</small>
             </span>
           </a>
           <button class="install-button" id="install-button" type="button" hidden>
-            <span aria-hidden="true">↓</span>
+            <span class="icon icon--download" aria-hidden="true"></span>
             Встановити
           </button>
         </div>
@@ -38,9 +38,9 @@
           <div class="period-row">
             <p class="eyebrow" id="billing-month">Нарахування за поточний період</p>
             <button class="period-picker" id="billing-period-button" type="button" aria-haspopup="dialog" aria-controls="period-dialog" aria-expanded="false">
-              <span class="period-picker__icon" aria-hidden="true">▦</span>
+              <span class="period-picker__icon icon icon--calendar-days" aria-hidden="true"></span>
               <span class="period-picker__label" id="billing-period-label">Оберіть місяць</span>
-              <span class="period-picker__chevron" aria-hidden="true">⌄</span>
+              <span class="period-picker__chevron icon icon--chevron-down" aria-hidden="true"></span>
             </button>
           </div>
           <div class="total-row">
@@ -48,11 +48,11 @@
               <p class="total-label">Разом до сплати</p>
               <p class="total-value" id="total-value">0,00 ₴</p>
             </div>
-            <div class="total-mark" aria-hidden="true">✓</div>
+            <div class="total-mark" aria-hidden="true"><span class="icon icon--check"></span></div>
           </div>
           <div class="total-footer">
             <span><b id="services-count">8</b> послуг</span>
-            <span class="privacy-note"><i aria-hidden="true"></i> Дані лише на цьому пристрої</span>
+            <span class="privacy-note"><span class="icon icon--lock" aria-hidden="true"></span> Дані лише на цьому пристрої</span>
           </div>
         </section>
       </header>
@@ -68,12 +68,12 @@
           </div>
 
           <aside class="editing-banner" id="editing-banner" hidden>
-            <span aria-hidden="true">✎</span>
+            <span aria-hidden="true"><span class="icon icon--pencil"></span></span>
             <p><strong>Режим редагування.</strong> Суми перераховано за тарифами, що діють для цього періоду.</p>
           </aside>
 
           <aside class="editing-banner editing-banner--saved" id="saved-banner" hidden>
-            <span aria-hidden="true">✓</span>
+            <span aria-hidden="true"><span class="icon icon--check"></span></span>
             <p><strong>Місяць збережено.</strong> Показники й тарифи зафіксовані та не зміняться без явного редагування.</p>
           </aside>
 
@@ -81,11 +81,11 @@
 
           <div class="actions-card">
             <button class="button button--primary" id="save-month-button" type="button">
-              <span aria-hidden="true">✓</span>
+              <span class="icon icon--check" aria-hidden="true"></span>
               Зберегти місяць
             </button>
             <button class="button button--secondary" id="new-month-button" type="button">
-              <span aria-hidden="true">↻</span>
+              <span class="icon icon--rotate-ccw" aria-hidden="true"></span>
               Новий місяць
             </button>
             <button class="button button--danger" id="cancel-edit-button" type="button" hidden>Скасувати редагування</button>
@@ -98,7 +98,7 @@
               <p class="section-kicker">Готово до надсилання</p>
               <h1 id="message-title">Повідомлення</h1>
             </div>
-            <span class="message-status"><span aria-hidden="true">✦</span> Оновлюється автоматично</span>
+            <span class="message-status"><span class="icon icon--sparkles" aria-hidden="true"></span> Оновлюється автоматично</span>
           </div>
 
           <article class="message-card">
@@ -115,13 +115,13 @@
             <label class="sr-only" for="payment-message">Текст повідомлення з нарахуваннями</label>
             <textarea id="payment-message" readonly></textarea>
             <button class="button button--primary copy-button" id="copy-message-button" type="button">
-              <span aria-hidden="true">▤</span>
+              <span class="icon icon--copy" aria-hidden="true"></span>
               Копіювати повідомлення
             </button>
           </article>
 
           <aside class="info-card">
-            <span class="info-card__icon" aria-hidden="true">⌁</span>
+            <span class="info-card__icon" aria-hidden="true"><span class="icon icon--shield-check"></span></span>
             <p><strong>Приватність понад усе.</strong> Повідомлення формується безпосередньо на вашому пристрої та нікуди не надсилається.</p>
           </aside>
         </section>
@@ -137,7 +137,7 @@
 
           <div class="history-list" id="history-list"></div>
           <div class="empty-state" id="history-empty">
-            <div class="empty-state__icon" aria-hidden="true">◷</div>
+            <div class="empty-state__icon" aria-hidden="true"><span class="icon icon--history"></span></div>
             <h2>Історія поки порожня</h2>
             <p>Заповніть показники та натисніть «Зберегти місяць» — підсумок з’явиться тут.</p>
             <button class="button button--secondary" type="button" data-go-to="calculation">Перейти до розрахунку</button>
@@ -183,7 +183,7 @@
           </div>
 
           <div class="empty-state" id="analytics-empty" hidden>
-            <div class="empty-state__icon" aria-hidden="true">⇅</div>
+            <div class="empty-state__icon" aria-hidden="true"><span class="icon icon--chart"></span></div>
             <h2>Немає даних для графіків</h2>
             <p>Збережіть хоча б один місяць, щоб побачити витрати та споживання.</p>
             <button class="button button--secondary" type="button" data-go-to="calculation">Перейти до розрахунку</button>
@@ -200,7 +200,7 @@
           </div>
 
           <aside class="info-card settings-note">
-            <span class="info-card__icon" aria-hidden="true">₴</span>
+            <span class="info-card__icon" aria-hidden="true"><span class="icon icon--circle-dollar"></span></span>
             <p><strong>Кожна ціна має дату початку.</strong> Нові тарифи впливають на чернетки, але не змінюють уже збережені місяці.</p>
           </aside>
           <div class="pricing-list" id="pricing-list"></div>
@@ -210,23 +210,23 @@
 
     <nav class="bottom-nav" aria-label="Основна навігація">
       <button class="nav-item is-active" type="button" data-tab="calculation" aria-controls="view-calculation" aria-selected="true">
-        <span class="nav-icon" aria-hidden="true">⌁</span>
+        <span class="nav-icon icon icon--wallet-cards" aria-hidden="true"></span>
         <span>Розрахунок</span>
       </button>
       <button class="nav-item" type="button" data-tab="message" aria-controls="view-message" aria-selected="false">
-        <span class="nav-icon" aria-hidden="true">▤</span>
+        <span class="nav-icon icon icon--copy" aria-hidden="true"></span>
         <span>Повідомлення</span>
       </button>
       <button class="nav-item" type="button" data-tab="history" aria-controls="view-history" aria-selected="false">
-        <span class="nav-icon" aria-hidden="true">◷</span>
+        <span class="nav-icon icon icon--history" aria-hidden="true"></span>
         <span>Історія</span>
       </button>
       <button class="nav-item" type="button" data-tab="analytics" aria-controls="view-analytics" aria-selected="false">
-        <span class="nav-icon" aria-hidden="true">⇅</span>
+        <span class="nav-icon icon icon--chart" aria-hidden="true"></span>
         <span>Аналітика</span>
       </button>
       <button class="nav-item" type="button" data-tab="settings" aria-controls="view-settings" aria-selected="false">
-        <span class="nav-icon" aria-hidden="true">⚙</span>
+        <span class="nav-icon icon icon--settings" aria-hidden="true"></span>
         <span>Тарифи</span>
       </button>
     </nav>
@@ -239,13 +239,13 @@
               <p>Розрахунковий період</p>
               <h2 id="period-dialog-title">Оберіть місяць</h2>
             </div>
-            <button class="dialog-close" id="period-dialog-close" type="button" aria-label="Закрити вибір місяця">×</button>
+            <button class="dialog-close" id="period-dialog-close" type="button" aria-label="Закрити вибір місяця"><span class="icon icon--x" aria-hidden="true"></span></button>
           </header>
 
           <div class="year-switcher">
-            <button id="period-prev-year" type="button" aria-label="Попередній рік">‹</button>
+            <button id="period-prev-year" type="button" aria-label="Попередній рік"><span class="icon icon--chevron-left" aria-hidden="true"></span></button>
             <strong id="period-year-label" aria-live="polite"></strong>
-            <button id="period-next-year" type="button" aria-label="Наступний рік">›</button>
+            <button id="period-next-year" type="button" aria-label="Наступний рік"><span class="icon icon--chevron-right" aria-hidden="true"></span></button>
           </div>
 
           <div class="month-grid" id="period-month-grid" role="group" aria-label="Місяці року"></div>
@@ -261,7 +261,7 @@
     <div class="modal-layer" id="new-month-dialog" role="alertdialog" aria-modal="true" aria-labelledby="new-month-title" aria-describedby="new-month-description" hidden>
       <section class="confirm-dialog" role="document">
         <div class="confirm-dialog__content">
-          <div class="dialog-icon" aria-hidden="true">↻</div>
+          <div class="dialog-icon" aria-hidden="true"><span class="icon icon--rotate-ccw"></span></div>
           <h2 id="new-month-title">Почати новий місяць?</h2>
           <p id="new-month-description">Поточні показники лічильників стануть попередніми, а поля «Стало» очистяться. Якщо доступний наступний завершений місяць, застосунок перейде до нього.</p>
           <div class="dialog-actions">
@@ -277,7 +277,7 @@
         <form class="period-dialog__content" id="price-form">
           <header class="period-dialog__header">
             <div><p>Історія цін</p><h2 id="price-dialog-title">Додати тариф</h2></div>
-            <button class="dialog-close" id="price-dialog-close" type="button" aria-label="Закрити редагування тарифу">×</button>
+            <button class="dialog-close" id="price-dialog-close" type="button" aria-label="Закрити редагування тарифу"><span class="icon icon--x" aria-hidden="true"></span></button>
           </header>
           <p class="dialog-service-name" id="price-service-name"></p>
           <div class="dialog-form-grid">
@@ -297,7 +297,7 @@
       <section class="photo-dialog" role="document">
         <header class="photo-dialog__header">
           <div><small>Фото лічильника</small><h2 id="photo-dialog-title">Показник</h2></div>
-          <button class="dialog-close" id="photo-dialog-close" type="button" aria-label="Закрити фото">×</button>
+          <button class="dialog-close" id="photo-dialog-close" type="button" aria-label="Закрити фото"><span class="icon icon--x" aria-hidden="true"></span></button>
         </header>
         <img id="photo-dialog-image" alt="">
       </section>

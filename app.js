@@ -26,6 +26,16 @@ const LATEST_COMPLETED_PERIOD = getLatestCompletedPeriod();
 const MIN_PICKER_YEAR = 2000;
 const MONTH_LABELS = ["Січ", "Лют", "Бер", "Кві", "Тра", "Чер", "Лип", "Сер", "Вер", "Жов", "Лис", "Гру"];
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+const SERVICE_ICON_NAMES = Object.freeze({
+  rent: "house",
+  apartment_fee: "building",
+  hot_water: "shower",
+  hot_water_sewerage: "waves",
+  cold_water: "droplet",
+  electricity: "zap",
+  subscription: "receipt",
+  heating: "flame",
+});
 
 const refs = {
   billingMonth: document.querySelector("#billing-month"),
@@ -127,6 +137,16 @@ function createElement(tag, className, text) {
   if (className) element.className = className;
   if (text !== undefined) element.textContent = text;
   return element;
+}
+
+function createIcon(name, className = "") {
+  const icon = createElement("span", `icon icon--${name}${className ? ` ${className}` : ""}`);
+  icon.setAttribute("aria-hidden", "true");
+  return icon;
+}
+
+function getServiceIconName(serviceId) {
+  return SERVICE_ICON_NAMES[serviceId] || "circle-dollar";
 }
 
 function createSvgElement(tag, attributes = {}, text = "") {
@@ -341,12 +361,16 @@ async function renderPhotoControl(container, item, version) {
     const image = document.createElement("img");
     image.src = url;
     image.alt = "";
-    previewButton.append(image, createElement("span", "", "Переглянути"));
+    const previewLabel = createElement("span", "photo-preview__label");
+    previewLabel.append(createIcon("eye"), document.createTextNode("Переглянути"));
+    previewButton.append(image, previewLabel);
     previewButton.addEventListener("click", () => openPhotoDialog(photo, item));
     container.append(previewButton);
   } else {
     const empty = createElement("div", "photo-empty");
-    empty.append(createElement("span", "", "📷"), createElement("p", "", "Фото показника не додано"));
+    const emptyIcon = createElement("span");
+    emptyIcon.append(createIcon("camera"));
+    empty.append(emptyIcon, createElement("p", "", "Фото показника не додано"));
     container.append(empty);
   }
 
@@ -364,11 +388,13 @@ async function renderPhotoControl(container, item, version) {
     });
     const addButton = createElement("button", "mini-button", photo ? "Замінити" : "Додати фото");
     addButton.type = "button";
+    addButton.prepend(createIcon(photo ? "image" : "camera"));
     addButton.addEventListener("click", () => input.click());
     controls.append(input, addButton);
     if (photo) {
       const removeButton = createElement("button", "mini-button mini-button--danger", "Видалити");
       removeButton.type = "button";
+      removeButton.prepend(createIcon("trash"));
       removeButton.addEventListener("click", () => removePhoto(item));
       controls.append(removeButton);
     }
@@ -389,8 +415,9 @@ async function renderServices() {
 
     const header = createElement("div", "service-card__header");
     const identity = createElement("div", "service-identity");
-    const icon = createElement("span", "service-icon", item.icon);
+    const icon = createElement("span", "service-icon");
     icon.setAttribute("aria-hidden", "true");
+    icon.append(createIcon(getServiceIconName(item.id)));
     const meta = createElement("div", "service-meta");
     const title = createElement("h2", "", item.name);
     const typeLabel = item.type === "fixed" ? "Фіксований платіж" : item.type === "linked" ? "Пов’язаний тариф" : "За лічильником";
@@ -483,13 +510,13 @@ function renderComputedValues() {
   refs.newMonthButton.title = refs.newMonthButton.disabled ? "Наступний завершений місяць ще недоступний" : "";
 
   if (state.mode === "saved") {
-    refs.saveButton.innerHTML = '<span aria-hidden="true">✎</span> Редагувати місяць';
+    refs.saveButton.replaceChildren(createIcon("pencil"), document.createTextNode("Редагувати місяць"));
     refs.liveBadge.textContent = "Збережено";
   } else if (state.mode === "editing") {
-    refs.saveButton.innerHTML = '<span aria-hidden="true">✓</span> Оновити місяць';
+    refs.saveButton.replaceChildren(createIcon("check"), document.createTextNode("Оновити місяць"));
     refs.liveBadge.textContent = "Чернетка змін";
   } else {
-    refs.saveButton.innerHTML = '<span aria-hidden="true">✓</span> Зберегти місяць';
+    refs.saveButton.replaceChildren(createIcon("check"), document.createTextNode("Зберегти місяць"));
     refs.liveBadge.textContent = "Автозбереження";
   }
 }
@@ -649,8 +676,9 @@ function renderHistory() {
     toggle.type = "button";
     toggle.setAttribute("aria-expanded", "false");
     const left = createElement("span", "history-toggle__left");
-    const calendar = createElement("span", "history-calendar", "▦");
+    const calendar = createElement("span", "history-calendar");
     calendar.setAttribute("aria-hidden", "true");
+    calendar.append(createIcon("calendar-days"));
     const labels = createElement("span", "history-labels");
     const photoCount = record.photoServiceIds?.length || 0;
     labels.append(
@@ -659,7 +687,9 @@ function renderHistory() {
     );
     left.append(calendar, labels);
     const right = createElement("span", "history-toggle__right");
-    right.append(createElement("strong", "", formatMoney(record.payableTotal)), createElement("span", "history-chevron", "⌄"));
+    const chevron = createElement("span", "history-chevron");
+    chevron.append(createIcon("chevron-down"));
+    right.append(createElement("strong", "", formatMoney(record.payableTotal)), chevron);
     toggle.append(left, right);
 
     const details = createElement("div", "history-details history-details--structured");
@@ -669,8 +699,8 @@ function renderHistory() {
     const rows = createElement("div", "history-service-list");
     record.services.forEach((service) => {
       const row = createElement("div", "history-service-row");
-      const label = createElement("span", "");
-      label.append(createElement("span", "", service.icon), document.createTextNode(` ${service.name}`));
+      const label = createElement("span", "history-service-label");
+      label.append(createIcon(getServiceIconName(service.id)), document.createTextNode(service.name));
       const amount = createElement("strong", "", formatMoney(service.amount));
       row.append(label, amount);
       if (service.type !== "fixed") {
@@ -678,7 +708,8 @@ function renderHistory() {
       }
       rows.append(row);
     });
-    const editButton = createElement("button", "button button--secondary history-edit", "✎ Редагувати місяць");
+    const editButton = createElement("button", "button button--secondary history-edit");
+    editButton.append(createIcon("pencil"), document.createTextNode("Редагувати місяць"));
     editButton.type = "button";
     editButton.addEventListener("click", () => beginEdit(record));
     details.append(rows, editButton);
@@ -773,7 +804,7 @@ function renderBreakdownChart(record) {
     const width = Math.max(2, ((Number(service.amount) || 0) / max) * 330);
     const shortName = service.name.length > 24 ? `${service.name.slice(0, 22)}…` : service.name;
     svg.append(
-      createSvgElement("text", { x: 8, y: y + 15, class: "chart-service-label" }, `${service.icon} ${shortName}`),
+      createSvgElement("text", { x: 8, y: y + 15, class: "chart-service-label" }, shortName),
       createSvgElement("rect", { x: 245, y, width, height: 20, rx: 7, class: "chart-bar chart-bar--soft" }),
       createSvgElement("text", { x: 630, y: y + 15, class: "chart-value", "text-anchor": "end" }, formatMoney(service.amount)),
     );
@@ -837,7 +868,7 @@ function renderAnalytics() {
 
   refs.analyticsService.replaceChildren();
   SERVICE_CATALOG.filter((service) => service.type === "meter").forEach((service) => {
-    refs.analyticsService.append(new Option(`${service.icon} ${service.name}`, service.id));
+    refs.analyticsService.append(new Option(service.name, service.id));
   });
   if (!METER_SERVICE_IDS.includes(state.analyticsService)) state.analyticsService = METER_SERVICE_IDS[0];
   refs.analyticsService.value = state.analyticsService;
@@ -861,8 +892,9 @@ function renderPricing() {
     const card = createElement("article", "pricing-card");
     const header = createElement("div", "pricing-card__header");
     const identity = createElement("div", "service-identity");
-    const icon = createElement("span", "service-icon", service.icon);
+    const icon = createElement("span", "service-icon");
     icon.setAttribute("aria-hidden", "true");
+    icon.append(createIcon(getServiceIconName(service.id)));
     const meta = createElement("div", "service-meta");
     meta.append(
       createElement("h2", "", service.name),
@@ -879,11 +911,13 @@ function renderPricing() {
       const label = createElement("div", "");
       label.append(createElement("strong", "", formatMoney(entry.value)), createElement("small", "", `з ${formatBillingPeriod(entry.effectiveFrom)}`));
       const actions = createElement("div", "price-row__actions");
-      const edit = createElement("button", "icon-button", "✎");
+      const edit = createElement("button", "icon-button");
+      edit.append(createIcon("pencil"));
       edit.type = "button";
       edit.setAttribute("aria-label", `Редагувати ціну ${formatBillingPeriod(entry.effectiveFrom)}`);
       edit.addEventListener("click", () => openPriceDialog(service.id, entry.effectiveFrom));
-      const remove = createElement("button", "icon-button icon-button--danger", "×");
+      const remove = createElement("button", "icon-button icon-button--danger");
+      remove.append(createIcon("trash"));
       remove.type = "button";
       remove.disabled = entries.length === 1;
       remove.setAttribute("aria-label", `Видалити ціну ${formatBillingPeriod(entry.effectiveFrom)}`);
@@ -892,7 +926,8 @@ function renderPricing() {
       row.append(label, actions);
       list.append(row);
     });
-    const add = createElement("button", "mini-button pricing-add", "+ Додати нове значення");
+    const add = createElement("button", "mini-button pricing-add");
+    add.append(createIcon("plus"), document.createTextNode("Додати нове значення"));
     add.type = "button";
     add.addEventListener("click", () => openPriceDialog(service.id));
     card.append(header, list, add);
@@ -906,7 +941,7 @@ function openPriceDialog(serviceId, effectiveFrom = "") {
   const existing = entries.find((entry) => entry.effectiveFrom === effectiveFrom);
   state.priceEditor = { serviceId, originalPeriod: effectiveFrom };
   refs.priceDialogTitle.textContent = existing ? "Редагувати значення" : "Додати значення";
-  refs.priceServiceName.textContent = `${service.icon} ${service.name}`;
+  refs.priceServiceName.replaceChildren(createIcon(getServiceIconName(service.id)), document.createTextNode(service.name));
   refs.priceValueLabel.textContent = service.type === "fixed" ? "Сума, ₴" : "Тариф, ₴";
   refs.pricePeriod.value = existing?.effectiveFrom || state.period;
   refs.priceValue.value = existing?.value || "";
@@ -1110,8 +1145,10 @@ function activateTab(name) {
 function showFatalError() {
   refs.services.replaceChildren();
   const fatal = createElement("div", "empty-state");
+  const fatalIcon = createElement("div", "empty-state__icon");
+  fatalIcon.append(createIcon("circle-alert"));
   fatal.append(
-    createElement("div", "empty-state__icon", "!"),
+    fatalIcon,
     createElement("h2", "", "Не вдалося відкрити локальні дані"),
     createElement("p", "", "Перезавантажте сторінку або перевірте, чи браузер дозволяє локальне сховище."),
   );
@@ -1261,7 +1298,7 @@ window.addEventListener("appinstalled", () => {
 });
 if (window.matchMedia("(display-mode: standalone)").matches) refs.installButton.hidden = true;
 
-if ("serviceWorker" in navigator) {
+if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
   const hadController = Boolean(navigator.serviceWorker.controller);
   let reloading = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
@@ -1270,7 +1307,7 @@ if ("serviceWorker" in navigator) {
     window.location.reload();
   });
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js?v=5", { updateViaCache: "none" }).catch(() => {
+    navigator.serviceWorker.register("./service-worker.js?v=8", { updateViaCache: "none" }).catch(() => {
       showToast("Офлайн-режим тимчасово недоступний", "warning");
     });
   });

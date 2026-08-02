@@ -1,15 +1,23 @@
-const CACHE_NAME = "komunalka-pro-v5";
+const CACHE_NAME = "komunalka-pro-v8";
+const UI_ICONS = [
+  "house", "building-2", "shower-head", "waves", "droplet", "zap", "receipt-text", "flame",
+  "download", "calendar-days", "chevron-down", "check", "lock", "pencil", "rotate-ccw", "copy",
+  "sparkles", "shield-check", "history", "chart-no-axes-column-increasing", "settings", "wallet-cards",
+  "circle-alert", "x", "chevron-left", "chevron-right", "camera", "trash-2", "plus", "image", "eye",
+  "circle-dollar-sign", "gauge",
+].map((name) => `./icons/ui/${name}.svg`);
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=5",
-  "./app.js?v=5",
+  "./styles.css?v=8",
+  "./app.bundle.js?v=8",
   "./logic.js",
   "./storage.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png",
+  ...UI_ICONS,
 ];
 
 self.addEventListener("install", (event) => {

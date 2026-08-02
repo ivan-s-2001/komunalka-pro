@@ -1,0 +1,32 @@
+<!-- Gauge glyph adapted from Lucide, ISC license. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="60" y1="36" x2="452" y2="486" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7AC6FF"/>
+      <stop offset="0.48" stop-color="#347FF2"/>
+      <stop offset="1" stop-color="#1249A8"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="106" y1="88" x2="414" y2="430" gradientUnits="userSpaceOnUse">
+      <stop stop-color="white" stop-opacity="0.42"/>
+      <stop offset="0.55" stop-color="white" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#9BD5FF" stop-opacity="0.24"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(420 116) rotate(137) scale(225)">
+      <stop stop-color="#B8E9FF" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#B8E9FF" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="62" y="62" width="388" height="402" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="20" stdDeviation="20" flood-color="#062B6B" flood-opacity="0.32"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="420" cy="116" r="225" fill="url(#glow)"/>
+  <g filter="url(#shadow)">
+    <rect x="88" y="78" width="336" height="350" rx="92" fill="url(#glass)" stroke="white" stroke-opacity="0.48" stroke-width="4"/>
+    <g transform="translate(88 88) scale(14)" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m12 14 4-4"/>
+      <path d="M3.34 19a10 10 0 1 1 17.32 0"/>
+    </g>
+  </g>
+  <path d="M118 100C169 48 287 38 369 78" stroke="white" stroke-opacity="0.42" stroke-width="16" stroke-linecap="round"/>
+</svg>
