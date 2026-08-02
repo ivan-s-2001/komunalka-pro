@@ -35,7 +35,14 @@
 
         <section class="total-card" aria-labelledby="billing-month">
           <div class="total-card__glow" aria-hidden="true"></div>
-          <p class="eyebrow" id="billing-month">Нарахування за поточний період</p>
+          <div class="period-row">
+            <p class="eyebrow" id="billing-month">Нарахування за поточний період</p>
+            <label class="period-picker">
+              <span aria-hidden="true">▦</span>
+              <span class="sr-only">Оберіть завершений розрахунковий місяць</span>
+              <input id="billing-period-input" type="month" aria-label="Розрахунковий місяць">
+            </label>
+          </div>
           <div class="total-row">
             <div>
               <p class="total-label">Разом до сплати</p>
@@ -147,7 +154,7 @@
       <form method="dialog">
         <div class="dialog-icon" aria-hidden="true">↻</div>
         <h2 id="new-month-title">Почати новий місяць?</h2>
-        <p>Поточні показники лічильників стануть попередніми, а поля «Стало» очистяться. Спочатку збережіть місяць, якщо він завершений.</p>
+        <p>Поточні показники лічильників стануть попередніми, а поля «Стало» очистяться. Якщо доступний наступний завершений місяць, застосунок перейде до нього.</p>
         <div class="dialog-actions">
           <button class="button button--secondary" value="cancel">Скасувати</button>
           <button class="button button--primary" id="confirm-new-month" value="confirm">Продовжити</button>

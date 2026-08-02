@@ -7,6 +7,55 @@ const NUMBER_FORMATTER = new Intl.NumberFormat("uk-UA", {
   maximumFractionDigits: 3,
 });
 
+const PERIOD_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])$/;
+const UKRAINIAN_MONTHS = [
+  "січень",
+  "лютий",
+  "березень",
+  "квітень",
+  "травень",
+  "червень",
+  "липень",
+  "серпень",
+  "вересень",
+  "жовтень",
+  "листопад",
+  "грудень",
+];
+
+export function isBillingPeriod(value) {
+  return PERIOD_PATTERN.test(String(value ?? ""));
+}
+
+export function shiftBillingPeriod(period, months) {
+  const match = String(period ?? "").match(PERIOD_PATTERN);
+  if (!match) return "";
+
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1 + months, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+export function formatBillingPeriod(period, capitalize = false) {
+  const match = String(period ?? "").match(PERIOD_PATTERN);
+  if (!match) return "";
+
+  const label = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1)).toLocaleDateString("uk-UA", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+  return capitalize ? label.charAt(0).toUpperCase() + label.slice(1) : label;
+}
+
+export function billingPeriodFromLabel(label) {
+  const normalized = String(label ?? "").trim().toLocaleLowerCase("uk-UA");
+  const year = normalized.match(/\b(\d{4})\b/)?.[1];
+  const monthIndex = UKRAINIAN_MONTHS.findIndex((month) => normalized.startsWith(month));
+  if (!year || monthIndex < 0) return "";
+  return `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
+}
+
 export function parseDecimal(value) {
   if (typeof value === "number") {
     return Number.isFinite(value) && value >= 0 ? value : 0;

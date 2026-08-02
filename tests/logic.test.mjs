@@ -1,11 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  billingPeriodFromLabel,
   buildPaymentMessage,
   calculateState,
+  formatBillingPeriod,
   isDecimalInput,
+  isBillingPeriod,
   meterUsage,
   parseDecimal,
+  shiftBillingPeriod,
   validateItem,
 } from "../logic.js";
 
@@ -53,4 +57,13 @@ test("повідомлення містить показники та округ
   assert.match(message, /Холодна вода — 202/);
   assert.match(message, /Світло — 25419/);
   assert.match(message, /Разом до сплати: 7 024,00 ₴/);
+});
+
+test("працює з минулими розрахунковими періодами", () => {
+  assert.equal(isBillingPeriod("2025-01"), true);
+  assert.equal(isBillingPeriod("2025-13"), false);
+  assert.equal(shiftBillingPeriod("2024-12", 1), "2025-01");
+  assert.equal(shiftBillingPeriod("2025-01", -1), "2024-12");
+  assert.equal(formatBillingPeriod("2025-03", true), "Березень 2025 р.");
+  assert.equal(billingPeriodFromLabel("Липень 2026 р."), "2026-07");
 });

@@ -1,14 +1,20 @@
 import {
+  billingPeriodFromLabel,
   buildPaymentMessage,
   calculateState,
+  formatBillingPeriod,
   formatMoney,
   formatNumber,
+  isBillingPeriod,
+  shiftBillingPeriod,
   validateItem,
 } from "./logic.js";
 
 const STORAGE_KEY = "kom_state_v7";
+const LATEST_COMPLETED_PERIOD = getLatestCompletedPeriod();
 
 const DEFAULT_STATE = {
+  period: LATEST_COMPLETED_PERIOD,
   items: [
     { name: "Оренда", sum: "6000", type: "fixed", icon: "🏠" },
     { name: "Квартплата", sum: "480", type: "fixed", icon: "🏢" },
@@ -24,6 +30,7 @@ const DEFAULT_STATE = {
 
 const refs = {
   billingMonth: document.querySelector("#billing-month"),
+  billingPeriodInput: document.querySelector("#billing-period-input"),
   total: document.querySelector("#total-value"),
   servicesCount: document.querySelector("#services-count"),
   services: document.querySelector("#services-list"),
@@ -42,19 +49,22 @@ const refs = {
   views: [...document.querySelectorAll("[data-view]")],
 };
 
-const billingDate = new Date();
-billingDate.setDate(1);
-billingDate.setMonth(billingDate.getMonth() - 1);
-
-const billingMonth = billingDate.toLocaleDateString("uk-UA", {
-  month: "long",
-  year: "numeric",
-});
-
-const billingMonthTitle = billingMonth.charAt(0).toUpperCase() + billingMonth.slice(1);
 let state = loadState();
 let deferredInstallPrompt = null;
 let toastTimer = null;
+let persistenceTimer = null;
+let computedFrame = null;
+
+function getLatestCompletedPeriod() {
+  const date = new Date();
+  date.setDate(1);
+  date.setMonth(date.getMonth() - 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function isSelectablePeriod(period) {
+  return isBillingPeriod(period) && period <= LATEST_COMPLETED_PERIOD;
+}
 
 function cloneDefaultState() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -66,12 +76,18 @@ function loadState() {
     if (!saved || !Array.isArray(saved.items)) return cloneDefaultState();
 
     return {
+      period: isSelectablePeriod(saved.period) ? saved.period : LATEST_COMPLETED_PERIOD,
       items: DEFAULT_STATE.items.map((fallback, index) => ({
         ...fallback,
         ...(saved.items[index] || {}),
       })),
       history: Array.isArray(saved.history)
-        ? saved.history.filter((entry) => entry && entry.month && entry.total && entry.details)
+        ? saved.history
+            .filter((entry) => entry && entry.month && entry.total && entry.details)
+            .map((entry) => ({
+              ...entry,
+              period: isBillingPeriod(entry.period) ? entry.period : billingPeriodFromLabel(entry.month),
+            }))
         : [],
     };
   } catch {
@@ -80,11 +96,33 @@ function loadState() {
 }
 
 function saveState() {
+  window.clearTimeout(persistenceTimer);
+  persistenceTimer = null;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
     showToast("Не вдалося зберегти дані на пристрої", "error");
   }
+}
+
+function scheduleStateSave() {
+  window.clearTimeout(persistenceTimer);
+  persistenceTimer = window.setTimeout(saveState, 220);
+}
+
+function scheduleComputedUpdate() {
+  if (computedFrame !== null) return;
+  computedFrame = window.requestAnimationFrame(() => {
+    computedFrame = null;
+    updateComputedValues();
+  });
+}
+
+function updateBillingPeriod() {
+  const label = formatBillingPeriod(state.period);
+  refs.billingMonth.textContent = `Нарахування за ${label}`;
+  refs.billingPeriodInput.max = LATEST_COMPLETED_PERIOD;
+  refs.billingPeriodInput.value = state.period;
 }
 
 function createElement(tag, className, text) {
@@ -172,29 +210,41 @@ function renderServices() {
 
 function updateComputedValues() {
   const calculation = calculateState(state.items);
-  refs.total.textContent = formatMoney(calculation.roundedTotal);
-  refs.message.value = buildPaymentMessage(state.items, calculation);
+  const nextTotal = formatMoney(calculation.roundedTotal);
+  const nextMessage = buildPaymentMessage(state.items, calculation);
+  if (refs.total.textContent !== nextTotal) refs.total.textContent = nextTotal;
+  if (refs.message.value !== nextMessage) refs.message.value = nextMessage;
 
   calculation.entries.forEach((entry) => {
     const item = state.items[entry.index];
     const card = refs.services.querySelector(`.service-card[data-index="${entry.index}"]`);
     if (!card) return;
 
-    card.querySelector('[data-role="service-total"]').textContent = formatMoney(entry.amount);
+    const serviceTotal = card.querySelector('[data-role="service-total"]');
+    const nextServiceTotal = formatMoney(entry.amount);
+    if (serviceTotal.textContent !== nextServiceTotal) serviceTotal.textContent = nextServiceTotal;
     const usage = card.querySelector('[data-role="usage"]');
-    if (usage) usage.textContent = `${formatNumber(entry.usage)} ${item.unit}`;
+    const nextUsage = `${formatNumber(entry.usage)} ${item.unit}`;
+    if (usage && usage.textContent !== nextUsage) usage.textContent = nextUsage;
 
     const errorText = validateItem(item);
     const error = card.querySelector('[data-role="error"]');
-    error.textContent = errorText;
+    if (error.textContent !== errorText) error.textContent = errorText;
     card.classList.toggle("has-error", Boolean(errorText));
-    card.querySelectorAll("input").forEach((input) => input.setAttribute("aria-invalid", errorText ? "true" : "false"));
+    const invalid = errorText ? "true" : "false";
+    card.querySelectorAll("input").forEach((input) => {
+      if (input.getAttribute("aria-invalid") !== invalid) input.setAttribute("aria-invalid", invalid);
+    });
   });
 }
 
 function renderHistory() {
   refs.historyList.replaceChildren();
-  const history = [...state.history].reverse();
+  const history = [...state.history].sort((first, second) => {
+    const byPeriod = String(second.period || "").localeCompare(String(first.period || ""));
+    if (byPeriod !== 0) return byPeriod;
+    return String(second.savedAt || "").localeCompare(String(first.savedAt || ""));
+  });
   refs.historyEmpty.hidden = history.length > 0;
   refs.historyList.hidden = history.length === 0;
   refs.historyCount.textContent = pluralizeMonths(history.length);
@@ -252,7 +302,7 @@ function activateTab(name) {
   });
 
   if (name === "history") renderHistory();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo(0, 0);
 }
 
 function hasValidationErrors() {
@@ -266,18 +316,15 @@ function saveMonth() {
     return;
   }
 
-  if (
-    state.history.some(
-      (entry) => entry.month.toLocaleLowerCase("uk-UA") === billingMonth.toLocaleLowerCase("uk-UA"),
-    )
-  ) {
+  if (state.history.some((entry) => entry.period === state.period)) {
     showToast("Цей місяць уже збережено", "warning");
     return;
   }
 
   const calculation = calculateState(state.items);
   state.history.push({
-    month: billingMonthTitle,
+    period: state.period,
+    month: formatBillingPeriod(state.period, true),
     total: formatMoney(calculation.roundedTotal),
     details: buildPaymentMessage(state.items, calculation),
     savedAt: new Date().toISOString(),
@@ -288,14 +335,23 @@ function saveMonth() {
 }
 
 function startNewMonth() {
+  const nextPeriod = shiftBillingPeriod(state.period, 1);
+  const canMoveForward = isSelectablePeriod(nextPeriod);
   state.items = state.items.map((item) =>
     item.type === "meter"
       ? { ...item, prev: String(item.curr || item.prev), curr: "" }
       : item,
   );
+  if (canMoveForward) state.period = nextPeriod;
   saveState();
+  updateBillingPeriod();
   renderServices();
-  showToast("Новий місяць готовий", "success");
+  showToast(
+    canMoveForward
+      ? `Створено ${formatBillingPeriod(state.period)}`
+      : "Показники перенесено для нового розрахунку",
+    "success",
+  );
 }
 
 async function copyMessage() {
@@ -329,7 +385,21 @@ function showToast(message, type = "success") {
   toastTimer = window.setTimeout(() => refs.toast.classList.remove("is-visible"), 2600);
 }
 
-refs.billingMonth.textContent = `Нарахування за ${billingMonth}`;
+updateBillingPeriod();
+
+refs.billingPeriodInput.addEventListener("change", (event) => {
+  const period = event.target.value;
+  if (!isSelectablePeriod(period)) {
+    refs.billingPeriodInput.value = state.period;
+    showToast("Можна обрати лише завершений місяць", "warning");
+    return;
+  }
+
+  state.period = period;
+  saveState();
+  updateBillingPeriod();
+  showToast(`Обрано ${formatBillingPeriod(period)}`, "success");
+});
 
 refs.services.addEventListener("input", (event) => {
   const input = event.target.closest("[data-index][data-field]");
@@ -338,8 +408,8 @@ refs.services.addEventListener("input", (event) => {
   const index = Number(input.dataset.index);
   const field = input.dataset.field;
   state.items[index][field] = input.value;
-  saveState();
-  updateComputedValues();
+  scheduleStateSave();
+  scheduleComputedUpdate();
 });
 
 refs.tabs.forEach((tab) => tab.addEventListener("click", () => activateTab(tab.dataset.tab)));
@@ -396,6 +466,11 @@ if ("serviceWorker" in navigator) {
     });
   });
 }
+
+window.addEventListener("pagehide", saveState);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") saveState();
+});
 
 renderServices();
 renderHistory();

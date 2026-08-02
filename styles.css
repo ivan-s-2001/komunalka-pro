@@ -179,12 +179,11 @@ textarea:focus-visible {
   border: 1px solid var(--border-strong);
   border-radius: 13px;
   color: var(--text);
-  background: var(--surface);
+  background: var(--surface-solid);
   box-shadow: var(--shadow-sm);
   cursor: pointer;
   font-size: 0.82rem;
   font-weight: 750;
-  backdrop-filter: blur(18px);
 }
 
 .install-button span {
@@ -228,8 +227,7 @@ textarea:focus-visible {
   width: 220px;
   height: 190px;
   border-radius: 50%;
-  background: rgba(39, 224, 168, 0.19);
-  filter: blur(18px);
+  background: radial-gradient(circle, rgba(39, 224, 168, 0.24), transparent 70%);
 }
 
 .eyebrow,
@@ -243,6 +241,49 @@ textarea:focus-visible {
   font-size: 0.77rem;
   font-weight: 700;
   letter-spacing: 0.04em;
+}
+
+.period-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.period-picker {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  color: #f4fff9;
+  background: rgba(5, 51, 38, 0.42);
+  cursor: pointer;
+}
+
+.period-picker > span[aria-hidden="true"] {
+  color: #72e9ba;
+  font-weight: 900;
+}
+
+.period-picker input {
+  width: 128px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: #f4fff9;
+  background: transparent;
+  color-scheme: dark;
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+.period-picker input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.72;
 }
 
 .total-row {
@@ -390,15 +431,16 @@ main {
 .history-item,
 .empty-state {
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--surface-solid);
   box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(18px);
 }
 
 .service-card {
   padding: 17px;
   border-radius: var(--radius-md);
-  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 170px;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .service-card:focus-within {
@@ -872,9 +914,8 @@ main {
   padding: 7px;
   border: 1px solid var(--border-strong);
   border-radius: 23px;
-  background: color-mix(in srgb, var(--surface-solid) 88%, transparent);
+  background: var(--surface-solid);
   box-shadow: var(--shadow-lg);
-  backdrop-filter: blur(24px) saturate(140%);
 }
 
 .nav-item {
@@ -917,7 +958,6 @@ main {
 
 .confirm-dialog::backdrop {
   background: rgba(3, 15, 10, 0.64);
-  backdrop-filter: blur(5px);
 }
 
 .confirm-dialog form {
@@ -1056,6 +1096,20 @@ main {
     padding: 21px;
   }
 
+  .period-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .period-picker {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .period-picker input {
+    width: 145px;
+  }
+
   .total-mark {
     width: 42px;
     height: 42px;
@@ -1101,6 +1155,12 @@ main {
     right: 8px;
     left: 8px;
     width: calc(100% - 16px);
+  }
+}
+
+@media (pointer: coarse) {
+  .view {
+    animation: none;
   }
 }
 
