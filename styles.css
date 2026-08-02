@@ -79,6 +79,10 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+body.has-open-modal {
+  overflow: hidden;
+}
+
 button,
 input,
 textarea {
@@ -951,23 +955,45 @@ main {
   line-height: 1;
 }
 
+.modal-layer {
+  position: fixed;
+  z-index: 70;
+  inset: 0;
+  display: grid;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  overflow: auto;
+  place-items: center;
+  overscroll-behavior: contain;
+  background: rgba(3, 15, 10, 0.64);
+}
+
 .period-dialog,
 .confirm-dialog {
   width: min(calc(100% - 32px), 430px);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   padding: 0;
+  overflow: auto;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   color: var(--text);
   background: var(--surface-solid);
   box-shadow: var(--shadow-lg);
+  animation: modal-enter 150ms ease-out both;
 }
 
-.period-dialog::backdrop,
-.confirm-dialog::backdrop {
-  background: rgba(3, 15, 10, 0.64);
+@keyframes modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-.period-dialog form {
+.period-dialog__content {
   padding: 21px;
 }
 
@@ -1137,7 +1163,7 @@ main {
   font-weight: 780;
 }
 
-.confirm-dialog form {
+.confirm-dialog__content {
   padding: 25px;
   text-align: center;
 }

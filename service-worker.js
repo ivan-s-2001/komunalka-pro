@@ -1,9 +1,9 @@
-const CACHE_NAME = "komunalka-pro-v3";
+const CACHE_NAME = "komunalka-pro-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css",
-  "./app.js",
+  "./styles.css?v=4",
+  "./app.js?v=4",
   "./logic.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",

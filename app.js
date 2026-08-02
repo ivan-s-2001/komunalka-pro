@@ -40,6 +40,7 @@ const refs = {
   periodPrevYear: document.querySelector("#period-prev-year"),
   periodNextYear: document.querySelector("#period-next-year"),
   periodLatestButton: document.querySelector("#period-latest-button"),
+  periodDialogClose: document.querySelector("#period-dialog-close"),
   total: document.querySelector("#total-value"),
   servicesCount: document.querySelector("#services-count"),
   services: document.querySelector("#services-list"),
@@ -48,6 +49,7 @@ const refs = {
   saveButton: document.querySelector("#save-month-button"),
   newMonthButton: document.querySelector("#new-month-button"),
   newMonthDialog: document.querySelector("#new-month-dialog"),
+  cancelNewMonth: document.querySelector("#cancel-new-month"),
   confirmNewMonth: document.querySelector("#confirm-new-month"),
   historyList: document.querySelector("#history-list"),
   historyEmpty: document.querySelector("#history-empty"),
@@ -132,16 +134,52 @@ function updateBillingPeriod() {
   const label = formatBillingPeriod(state.period);
   refs.billingMonth.textContent = `Нарахування за ${label}`;
   refs.billingPeriodLabel.textContent = formatBillingPeriod(state.period, true);
-  refs.billingPeriodButton.setAttribute("aria-label", `Розрахунковий місяць: ${label}. Змінити`);
+  refs.billingPeriodButton.setAttribute("aria-label", `Розрахунковий місяць: ${label.replace(/\.$/, "")}. Змінити`);
 }
 
-function closePeriodDialog() {
-  if (typeof refs.periodDialog.close === "function") {
-    refs.periodDialog.close();
-  } else {
-    refs.periodDialog.removeAttribute("open");
-  }
+function updateModalState() {
+  const hasOpenModal = !refs.periodDialog.hidden || !refs.newMonthDialog.hidden;
+  document.body.classList.toggle("has-open-modal", hasOpenModal);
+}
+
+function closePeriodDialog(restoreFocus = true) {
+  refs.periodDialog.hidden = true;
   refs.billingPeriodButton.setAttribute("aria-expanded", "false");
+  updateModalState();
+  if (restoreFocus) refs.billingPeriodButton.focus({ preventScroll: true });
+}
+
+function closeNewMonthDialog(restoreFocus = true) {
+  refs.newMonthDialog.hidden = true;
+  updateModalState();
+  if (restoreFocus) refs.newMonthButton.focus({ preventScroll: true });
+}
+
+function getModalFocusTargets(modal) {
+  return [...modal.querySelectorAll("button:not(:disabled), [href], input:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])")]
+    .filter((element) => !element.hidden);
+}
+
+function handleModalKeyboard(event, modal, closeModal) {
+  if (modal.hidden) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeModal();
+    return;
+  }
+  if (event.key !== "Tab") return;
+
+  const targets = getModalFocusTargets(modal);
+  if (!targets.length) return;
+  const first = targets[0];
+  const last = targets[targets.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 function selectBillingPeriod(period) {
@@ -183,11 +221,8 @@ function openPeriodDialog() {
   pickerYear = Number(state.period.slice(0, 4));
   renderPeriodPicker();
   refs.billingPeriodButton.setAttribute("aria-expanded", "true");
-  if (typeof refs.periodDialog.showModal === "function") {
-    refs.periodDialog.showModal();
-  } else {
-    refs.periodDialog.setAttribute("open", "");
-  }
+  refs.periodDialog.hidden = false;
+  updateModalState();
   window.requestAnimationFrame(() => refs.periodMonthGrid.querySelector(".is-selected")?.focus());
 }
 
@@ -466,12 +501,13 @@ refs.periodNextYear.addEventListener("click", () => {
   renderPeriodPicker();
 });
 refs.periodLatestButton.addEventListener("click", () => selectBillingPeriod(LATEST_COMPLETED_PERIOD));
+refs.periodDialogClose.addEventListener("click", () => closePeriodDialog());
 refs.periodDialog.addEventListener("click", (event) => {
   if (event.target === refs.periodDialog) closePeriodDialog();
 });
-refs.periodDialog.addEventListener("close", () => {
-  refs.billingPeriodButton.setAttribute("aria-expanded", "false");
-});
+refs.periodDialog.addEventListener("keydown", (event) =>
+  handleModalKeyboard(event, refs.periodDialog, closePeriodDialog),
+);
 
 refs.services.addEventListener("input", (event) => {
   const input = event.target.closest("[data-index][data-field]");
@@ -492,20 +528,24 @@ document.querySelectorAll("[data-go-to]").forEach((button) =>
 refs.copyButton.addEventListener("click", copyMessage);
 refs.saveButton.addEventListener("click", saveMonth);
 refs.newMonthButton.addEventListener("click", () => {
-  if (typeof refs.newMonthDialog.showModal === "function") {
-    refs.newMonthDialog.showModal();
-  } else if (window.confirm("Почати новий місяць? Поточні показники стануть попередніми.")) {
-    startNewMonth();
-  }
+  refs.newMonthDialog.hidden = false;
+  updateModalState();
+  window.requestAnimationFrame(() => refs.cancelNewMonth.focus());
 });
 
 refs.confirmNewMonth.addEventListener("click", () => {
+  closeNewMonthDialog(false);
   startNewMonth();
+  refs.newMonthButton.focus({ preventScroll: true });
 });
 
+refs.cancelNewMonth.addEventListener("click", () => closeNewMonthDialog());
 refs.newMonthDialog.addEventListener("click", (event) => {
-  if (event.target === refs.newMonthDialog) refs.newMonthDialog.close("cancel");
+  if (event.target === refs.newMonthDialog) closeNewMonthDialog();
 });
+refs.newMonthDialog.addEventListener("keydown", (event) =>
+  handleModalKeyboard(event, refs.newMonthDialog, closeNewMonthDialog),
+);
 
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
@@ -532,8 +572,17 @@ if (window.matchMedia("(display-mode: standalone)").matches) {
 }
 
 if ("serviceWorker" in navigator) {
+  const hadServiceWorkerController = Boolean(navigator.serviceWorker.controller);
+  let reloadingForServiceWorkerUpdate = false;
+
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadServiceWorkerController || reloadingForServiceWorkerUpdate) return;
+    reloadingForServiceWorkerUpdate = true;
+    window.location.reload();
+  });
+
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js").catch(() => {
+    navigator.serviceWorker.register("./service-worker.js?v=4", { updateViaCache: "none" }).catch(() => {
       showToast("Офлайн-режим тимчасово недоступний", "warning");
     });
   });

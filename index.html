@@ -13,8 +13,8 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png">
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="./styles.css">
-    <script type="module" src="./app.js"></script>
+    <link rel="stylesheet" href="./styles.css?v=4">
+    <script type="module" src="./app.js?v=4"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -150,42 +150,46 @@
       </button>
     </nav>
 
-    <dialog class="period-dialog" id="period-dialog" aria-labelledby="period-dialog-title">
-      <form method="dialog">
-        <header class="period-dialog__header">
-          <div>
-            <p>Розрахунковий період</p>
-            <h2 id="period-dialog-title">Оберіть місяць</h2>
+    <div class="modal-layer" id="period-dialog" role="dialog" aria-modal="true" aria-labelledby="period-dialog-title" hidden>
+      <section class="period-dialog" role="document">
+        <div class="period-dialog__content">
+          <header class="period-dialog__header">
+            <div>
+              <p>Розрахунковий період</p>
+              <h2 id="period-dialog-title">Оберіть місяць</h2>
+            </div>
+            <button class="dialog-close" id="period-dialog-close" type="button" aria-label="Закрити вибір місяця">×</button>
+          </header>
+
+          <div class="year-switcher">
+            <button id="period-prev-year" type="button" aria-label="Попередній рік">‹</button>
+            <strong id="period-year-label" aria-live="polite"></strong>
+            <button id="period-next-year" type="button" aria-label="Наступний рік">›</button>
           </div>
-          <button class="dialog-close" value="cancel" aria-label="Закрити вибір місяця">×</button>
-        </header>
 
-        <div class="year-switcher">
-          <button id="period-prev-year" type="button" aria-label="Попередній рік">‹</button>
-          <strong id="period-year-label" aria-live="polite"></strong>
-          <button id="period-next-year" type="button" aria-label="Наступний рік">›</button>
+          <div class="month-grid" id="period-month-grid" role="group" aria-label="Місяці року"></div>
+
+          <div class="period-dialog__footer">
+            <span><i aria-hidden="true"></i> Крапка позначає збережений місяць</span>
+            <button id="period-latest-button" type="button">Останній завершений</button>
+          </div>
         </div>
+      </section>
+    </div>
 
-        <div class="month-grid" id="period-month-grid" role="group" aria-label="Місяці року"></div>
-
-        <div class="period-dialog__footer">
-          <span><i aria-hidden="true"></i> Крапка позначає збережений місяць</span>
-          <button id="period-latest-button" type="button">Останній завершений</button>
+    <div class="modal-layer" id="new-month-dialog" role="alertdialog" aria-modal="true" aria-labelledby="new-month-title" aria-describedby="new-month-description" hidden>
+      <section class="confirm-dialog" role="document">
+        <div class="confirm-dialog__content">
+          <div class="dialog-icon" aria-hidden="true">↻</div>
+          <h2 id="new-month-title">Почати новий місяць?</h2>
+          <p id="new-month-description">Поточні показники лічильників стануть попередніми, а поля «Стало» очистяться. Якщо доступний наступний завершений місяць, застосунок перейде до нього.</p>
+          <div class="dialog-actions">
+            <button class="button button--secondary" id="cancel-new-month" type="button">Скасувати</button>
+            <button class="button button--primary" id="confirm-new-month" type="button">Продовжити</button>
+          </div>
         </div>
-      </form>
-    </dialog>
-
-    <dialog class="confirm-dialog" id="new-month-dialog" aria-labelledby="new-month-title">
-      <form method="dialog">
-        <div class="dialog-icon" aria-hidden="true">↻</div>
-        <h2 id="new-month-title">Почати новий місяць?</h2>
-        <p>Поточні показники лічильників стануть попередніми, а поля «Стало» очистяться. Якщо доступний наступний завершений місяць, застосунок перейде до нього.</p>
-        <div class="dialog-actions">
-          <button class="button button--secondary" value="cancel">Скасувати</button>
-          <button class="button button--primary" id="confirm-new-month" value="confirm">Продовжити</button>
-        </div>
-      </form>
-    </dialog>
+      </section>
+    </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
