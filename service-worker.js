@@ -1,16 +1,16 @@
-const CACHE_NAME = "komunalka-pro-v16";
+const CACHE_NAME = "komunalka-pro-v31";
 const UI_ICONS = [
   "house", "building-2", "shower-head", "waves", "droplet", "zap", "receipt-text", "flame",
   "download", "calendar-days", "chevron-down", "check", "lock", "pencil", "rotate-ccw", "copy",
   "sparkles", "shield-check", "history", "chart-no-axes-column-increasing", "settings", "wallet-cards",
   "circle-alert", "x", "chevron-left", "chevron-right", "camera", "trash-2", "plus", "image", "eye",
-  "circle-dollar-sign", "gauge",
+  "circle-dollar-sign", "gauge", "cloud-upload",
 ].map((name) => `./icons/ui/${name}.svg`);
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=16",
-  "./app.bundle.js?v=16",
+  "./styles.css?v=31",
+  "./app.bundle.js?v=31",
   "./logic.js",
   "./storage.js",
   "./manifest.webmanifest",

@@ -806,6 +806,20 @@ main {
   gap: 11px;
 }
 
+.history-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.history-add-button {
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 13px;
+  font-size: 0.7rem;
+}
+
 .history-item {
   overflow: hidden;
   border-radius: var(--radius-md);
@@ -979,6 +993,14 @@ main {
   min-height: 44px;
 }
 
+.empty-state__actions {
+  display: grid;
+  width: min(100%, 360px);
+  margin: 0 auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
 .bottom-nav {
   position: fixed;
   z-index: 40;
@@ -1068,6 +1090,12 @@ main {
   border-color: color-mix(in srgb, var(--accent) 22%, transparent);
   color: var(--accent-strong);
   background: var(--accent-soft);
+}
+
+.editing-banner--manual {
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--accent-strong);
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface-solid));
 }
 
 .editing-banner > span {
@@ -1668,6 +1696,10 @@ main {
   opacity: 0.3;
 }
 
+.month-button.is-saved:disabled {
+  opacity: 0.56;
+}
+
 .period-dialog__footer {
   display: flex;
   align-items: center;
@@ -1906,6 +1938,19 @@ main {
     align-self: flex-start;
   }
 
+  .history-heading-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .history-add-button {
+    flex: 1 1 auto;
+  }
+
+  .empty-state__actions {
+    grid-template-columns: 1fr;
+  }
+
   .service-card {
     padding: 15px;
   }
@@ -1983,6 +2028,451 @@ main {
   }
 }
 
+/* Refined interaction, category management, and compact settings */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 72%, white 12%);
+  outline-offset: 2px;
+}
+
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+input:focus:not(:focus-visible),
+textarea:focus:not(:focus-visible),
+select:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.service-card:focus-within {
+  border-color: rgba(255, 255, 255, 0.66);
+  box-shadow: var(--shadow-sm);
+}
+
+.field__input:focus {
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--border));
+  background: var(--surface-solid);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.field__input:focus-visible {
+  outline: none;
+}
+
+.period-row {
+  justify-content: flex-start;
+}
+
+.period-row .eyebrow {
+  display: none;
+}
+
+.period-picker {
+  width: 100%;
+  max-width: 100%;
+  min-height: 54px;
+  gap: 10px;
+  padding: 7px 12px 7px 8px;
+  border-color: rgba(255, 255, 255, 0.28);
+  border-radius: 18px;
+  background: rgba(7, 42, 108, 0.26);
+  backdrop-filter: blur(12px);
+}
+
+.period-picker__icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 13px;
+  color: #e6f5ff;
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.period-picker__copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.period-picker__copy small {
+  color: rgba(235, 247, 255, 0.66);
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.period-picker__label {
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+
+.period-picker__chevron {
+  margin-left: auto;
+}
+
+.actions-card > #save-month-button,
+.actions-card > #cancel-edit-button {
+  width: 100%;
+}
+
+.message-format-card {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-sm);
+}
+
+.message-format-card__heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.message-format-card__heading h2 {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+#message-format-current {
+  padding: 5px 8px;
+  border-radius: 999px;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+
+.message-template-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.message-template-option {
+  display: grid;
+  min-width: 0;
+  min-height: 66px;
+  align-content: center;
+  gap: 3px;
+  padding: 9px 7px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text);
+  background: var(--surface-soft);
+  cursor: pointer;
+  text-align: left;
+}
+
+.message-template-option strong,
+.message-template-option small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.message-template-option strong {
+  font-size: 0.7rem;
+}
+
+.message-template-option small {
+  color: var(--text-faint);
+  font-size: 0.56rem;
+  line-height: 1.25;
+}
+
+.message-template-option.is-active {
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+@media (max-width: 390px) {
+  .message-template-options {
+    grid-template-columns: 1fr;
+  }
+
+  .message-template-option {
+    min-height: 52px;
+  }
+}
+
+.period-picker__chevron {
+  margin-left: 3px;
+}
+
+.actions-card__copy {
+  grid-column: 1 / -1;
+  padding: 2px 3px 5px;
+}
+
+.actions-card__copy h2,
+.actions-card__copy p {
+  margin: 0;
+}
+
+.actions-card__copy h2 {
+  margin-bottom: 4px;
+  font-size: 0.88rem;
+}
+
+.actions-card__copy p {
+  color: var(--text-soft);
+  font-size: 0.66rem;
+  line-height: 1.45;
+}
+
+.settings-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 20px 2px 12px;
+}
+
+.settings-section-heading .settings-subtitle {
+  margin: 0 0 3px;
+}
+
+.settings-section-heading p {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 0.66rem;
+  line-height: 1.4;
+}
+
+.add-category-button {
+  min-height: 42px;
+  flex: 0 0 auto;
+  padding: 0 14px;
+  font-size: 0.72rem;
+}
+
+.pricing-list {
+  gap: 9px;
+}
+
+.pricing-card {
+  padding: 12px;
+  border-radius: 17px;
+  contain-intrinsic-size: auto 104px;
+}
+
+.pricing-card__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.pricing-card__header {
+  min-width: 0;
+  align-items: center;
+  margin: 0;
+}
+
+.pricing-card .service-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+}
+
+.pricing-card .service-icon .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.pricing-card .service-meta h2 {
+  font-size: 0.8rem;
+}
+
+.pricing-card .service-meta p,
+.pricing-card .active-price small {
+  font-size: 0.55rem;
+}
+
+.pricing-card .active-price strong {
+  font-size: 0.78rem;
+}
+
+.pricing-card__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.pricing-card__actions .mini-button {
+  width: auto;
+  min-height: 36px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.pricing-edit {
+  margin: 0;
+}
+
+.price-history {
+  gap: 5px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.price-row {
+  min-height: 38px;
+  padding: 7px 10px;
+}
+
+.price-row strong {
+  font-size: 0.72rem;
+}
+
+.price-row small {
+  font-size: 0.56rem;
+}
+
+.service-initial,
+.history-service-initial,
+.dialog-service-initial,
+.icon-letter {
+  display: inline-grid;
+  place-items: center;
+  font-weight: 850;
+  line-height: 1;
+}
+
+.service-initial {
+  font-size: 1rem;
+}
+
+.history-service-initial,
+.dialog-service-initial {
+  width: 1.1em;
+  height: 1.1em;
+  color: var(--accent-strong);
+  font-size: 0.72rem;
+}
+
+.dialog-hint {
+  margin: -4px 0 13px;
+  color: var(--text-soft);
+  font-size: 0.66rem;
+  line-height: 1.45;
+}
+
+.category-dialog .period-dialog__content {
+  display: grid;
+  gap: 13px;
+}
+
+.category-dialog .period-dialog__header {
+  margin-bottom: 0;
+}
+
+.icon-picker {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.icon-picker legend {
+  margin-bottom: 7px;
+  color: var(--text-faint);
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.icon-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.icon-picker__grid button {
+  display: grid;
+  min-width: 0;
+  min-height: 58px;
+  place-items: center;
+  gap: 4px;
+  padding: 7px 4px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  color: var(--text-soft);
+  background: var(--surface-soft);
+  cursor: pointer;
+}
+
+.icon-picker__grid button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 54%, var(--border));
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.icon-picker__grid .icon,
+.icon-picker__grid .icon-letter {
+  width: 19px;
+  height: 19px;
+}
+
+.icon-picker__grid small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.51rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .period-picker {
+    width: 100%;
+  }
+
+  .settings-section-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .add-category-button {
+    width: 100%;
+  }
+
+  .pricing-card__main {
+    grid-template-columns: 1fr;
+  }
+
+  .pricing-card__header {
+    flex-direction: row;
+  }
+
+  .pricing-card .active-price {
+    margin-left: auto;
+    text-align: right;
+  }
+
+  .pricing-card__actions .mini-button {
+    flex: 1 1 0;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .service-card:focus-within {
+    border-color: rgba(186, 218, 255, 0.14);
+  }
+
+  .message-format-card {
+    border-color: rgba(186, 218, 255, 0.14);
+  }
+}
+
 /* Blue liquid glass visual system */
 .icon {
   display: inline-block;
@@ -2003,6 +2493,7 @@ main {
 .icon--receipt { --icon: url("./icons/ui/receipt-text.svg"); }
 .icon--flame { --icon: url("./icons/ui/flame.svg"); }
 .icon--download { --icon: url("./icons/ui/download.svg"); }
+.icon--cloud-upload { --icon: url("./icons/ui/cloud-upload.svg"); }
 .icon--calendar-days { --icon: url("./icons/ui/calendar-days.svg"); }
 .icon--chevron-down { --icon: url("./icons/ui/chevron-down.svg"); }
 .icon--check { --icon: url("./icons/ui/check.svg"); }
@@ -2872,5 +3363,257 @@ body {
 
   .intro-actions .button {
     flex: 1;
+  }
+}
+
+/* Final interaction overrides (kept after the visual theme layer). */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 72%, white 12%);
+  outline-offset: 2px;
+}
+
+.service-card:focus-within {
+  border-color: rgba(255, 255, 255, 0.66);
+  box-shadow: var(--shadow-sm);
+}
+
+.field__input:focus,
+.field__input:-webkit-autofill:focus {
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--border));
+  background: var(--surface-solid);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.field__input:focus-visible {
+  outline: none;
+}
+
+.period-row {
+  align-items: center;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 0;
+}
+
+.period-row .eyebrow {
+  display: none;
+}
+
+.period-picker {
+  width: 100%;
+  max-width: 100%;
+  min-height: 54px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 7px 12px 7px 8px;
+  border-color: rgba(255, 255, 255, 0.28);
+  border-radius: 18px;
+  background: rgba(7, 42, 108, 0.26);
+  backdrop-filter: blur(12px);
+}
+
+.period-picker__icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 13px;
+  color: #e6f5ff;
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.period-picker__copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.period-picker__copy small {
+  color: rgba(235, 247, 255, 0.66);
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.period-picker__label {
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+
+.period-picker__chevron {
+  margin-left: auto;
+}
+
+.message-output-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--surface-soft);
+}
+
+.message-output-switch button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 11px;
+  color: var(--text-faint);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.message-output-switch button.is-active {
+  color: var(--accent-strong);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-sm);
+}
+
+.message-output-switch .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.image-message-card {
+  overflow: hidden;
+}
+
+.message-avatar--image {
+  border-radius: 13px;
+}
+
+.payment-image-preview {
+  position: relative;
+  display: grid;
+  min-height: 280px;
+  margin: 0;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 20% 0%, rgba(83, 151, 255, 0.18), transparent 46%),
+    var(--surface-soft);
+}
+
+.payment-image-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.payment-image-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-faint);
+  font-size: 0.68rem;
+  font-weight: 750;
+}
+
+.payment-image-loading .icon {
+  color: var(--accent);
+}
+
+.image-message-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.image-message-actions .button {
+  min-width: 0;
+  padding-inline: 10px;
+}
+
+.image-message-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  color: var(--text-faint);
+  font-size: 0.58rem;
+}
+
+.image-message-note .icon {
+  width: 12px;
+  height: 12px;
+}
+
+@media (max-width: 390px) {
+  .image-message-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pricing-list {
+  gap: 9px;
+}
+
+.pricing-card {
+  padding: 12px;
+  border-radius: 17px;
+}
+
+.pricing-card__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.pricing-card__header {
+  min-width: 0;
+  align-items: center;
+  flex-direction: row;
+  margin: 0;
+}
+
+.pricing-card .active-price {
+  margin-left: auto;
+  text-align: right;
+}
+
+.pricing-card__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.pricing-card__actions .mini-button {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .pricing-card__main {
+    grid-template-columns: 1fr;
+  }
+
+  .pricing-card__actions .mini-button {
+    flex: 1 1 0;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .service-card:focus-within {
+    border-color: rgba(186, 218, 255, 0.14);
   }
 }

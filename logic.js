@@ -8,6 +8,23 @@ const NUMBER_FORMATTER = new Intl.NumberFormat("uk-UA", {
 });
 
 const PERIOD_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])$/;
+const SERVICE_TYPES = new Set(["fixed", "meter", "linked"]);
+export const SERVICE_ICON_EMOJI = Object.freeze({
+  house: "🏠",
+  building: "🏢",
+  shower: "🚿",
+  waves: "♨️",
+  droplet: "💧",
+  zap: "⚡",
+  receipt: "🧾",
+  flame: "🔥",
+  "circle-dollar": "💳",
+});
+export const MESSAGE_TEMPLATES = Object.freeze([
+  { id: "detailed", name: "Детальне", description: "Формули й показники" },
+  { id: "compact", name: "Компактне", description: "Коротко в один список" },
+  { id: "official", name: "Офіційне", description: "Без емодзі" },
+]);
 const UKRAINIAN_MONTHS = [
   "січень",
   "лютий",
@@ -24,21 +41,23 @@ const UKRAINIAN_MONTHS = [
 ];
 
 export const SERVICE_CATALOG = Object.freeze([
-  { id: "rent", name: "Оренда", type: "fixed", icon: "🏠" },
-  { id: "apartment_fee", name: "Квартплата", type: "fixed", icon: "🏢" },
-  { id: "hot_water", name: "Гаряча вода", type: "meter", icon: "🚿", unit: "куб." },
+  { id: "rent", name: "Оренда", type: "fixed", icon: "🏠", iconKey: "house", order: 0 },
+  { id: "apartment_fee", name: "Квартплата", type: "fixed", icon: "🏢", iconKey: "building", order: 1 },
+  { id: "hot_water", name: "Гаряча вода", type: "meter", icon: "🚿", iconKey: "shower", unit: "куб.", order: 2 },
   {
     id: "hot_water_sewerage",
     name: "Водовідведення (гаряча вода)",
     type: "linked",
     icon: "♨️",
+    iconKey: "waves",
     unit: "куб.",
     linkedTo: "hot_water",
+    order: 3,
   },
-  { id: "cold_water", name: "Холодна вода", type: "meter", icon: "💧", unit: "куб." },
-  { id: "electricity", name: "Електроенергія", type: "meter", icon: "💡", unit: "кВт" },
-  { id: "subscription", name: "Абонентське обслуговування", type: "fixed", icon: "🧾" },
-  { id: "heating", name: "Опалення", type: "fixed", icon: "🔥" },
+  { id: "cold_water", name: "Холодна вода", type: "meter", icon: "💧", iconKey: "droplet", unit: "куб.", order: 4 },
+  { id: "electricity", name: "Електроенергія", type: "meter", icon: "⚡", iconKey: "zap", unit: "кВт", order: 5 },
+  { id: "subscription", name: "Абонентське обслуговування", type: "fixed", icon: "🧾", iconKey: "receipt", order: 6 },
+  { id: "heating", name: "Опалення", type: "fixed", icon: "🔥", iconKey: "flame", order: 7 },
 ]);
 
 export const METER_SERVICE_IDS = Object.freeze(
@@ -61,6 +80,68 @@ export const DEFAULT_READINGS = Object.freeze({
   cold_water: { prev: "199", curr: "" },
   electricity: { prev: "25409", curr: "" },
 });
+
+export function sortServices(services) {
+  return [...(Array.isArray(services) ? services : [])]
+    .sort((first, second) => (Number(first.order) || 0) - (Number(second.order) || 0));
+}
+
+export function meterServiceIds(services) {
+  return sortServices(services).filter((service) => service.type === "meter").map((service) => service.id);
+}
+
+export function serviceInitial(name) {
+  return String(name ?? "").trim().charAt(0).toLocaleUpperCase("uk-UA") || "?";
+}
+
+export function serviceSymbol(service) {
+  const icon = String(service?.icon ?? "").trim();
+  if (SERVICE_ICON_EMOJI[icon]) return SERVICE_ICON_EMOJI[icon];
+  return icon || SERVICE_ICON_EMOJI[service?.iconKey] || serviceInitial(service?.name);
+}
+
+export function validateServiceDefinition(candidate, services, currentId = "") {
+  const errors = {};
+  const name = String(candidate?.name ?? "").trim().replace(/\s+/g, " ");
+  const type = String(candidate?.type ?? "");
+  const unit = String(candidate?.unit ?? "").trim();
+  const linkedTo = String(candidate?.linkedTo ?? "");
+
+  if (!name) errors.name = "Введіть назву категорії";
+  else if (name.length > 60) errors.name = "Назва має містити не більше 60 символів";
+  else if ((Array.isArray(services) ? services : []).some((service) => (
+    service.id !== currentId && String(service.name).localeCompare(name, "uk", { sensitivity: "base" }) === 0
+  ))) errors.name = "Категорія з такою назвою вже існує";
+
+  if (!SERVICE_TYPES.has(type)) errors.type = "Оберіть спосіб розрахунку";
+  if ((type === "meter" || type === "linked") && !unit) errors.unit = "Вкажіть одиницю виміру";
+  if (unit.length > 20) errors.unit = "Одиниця має містити не більше 20 символів";
+  if (type === "linked") {
+    const source = (Array.isArray(services) ? services : []).find((service) => service.id === linkedTo);
+    if (!source || source.type !== "meter" || source.id === currentId) {
+      errors.linkedTo = "Оберіть доступний лічильник";
+    }
+  }
+  return errors;
+}
+
+export function upsertPriceEntry(pricing, serviceId, effectiveFrom, value, updatedAt = new Date().toISOString()) {
+  const entries = Array.isArray(pricing?.entries) ? pricing.entries : [];
+  const next = entries
+    .filter((entry) => isBillingPeriod(entry?.effectiveFrom))
+    .map((entry) => ({ ...entry }));
+  const latest = [...next].sort((first, second) => (
+    first.effectiveFrom.localeCompare(second.effectiveFrom)
+    || String(first.updatedAt || "").localeCompare(String(second.updatedAt || ""))
+  )).at(-1);
+  if (String(latest?.value ?? "") === String(value)) return { serviceId, entries: next };
+  next.push({ effectiveFrom, value: String(value), updatedAt });
+  next.sort((first, second) => (
+    first.effectiveFrom.localeCompare(second.effectiveFrom)
+    || String(first.updatedAt || "").localeCompare(String(second.updatedAt || ""))
+  ));
+  return { serviceId, entries: next };
+}
 
 export function isBillingPeriod(value) {
   return PERIOD_PATTERN.test(String(value ?? ""));
@@ -136,29 +217,50 @@ export function resolvePrice(entries, period) {
 
   return entries
     .filter((entry) => isBillingPeriod(entry?.effectiveFrom))
-    .sort((first, second) => first.effectiveFrom.localeCompare(second.effectiveFrom))
+    .sort((first, second) => (
+      first.effectiveFrom.localeCompare(second.effectiveFrom)
+      || String(first.updatedAt || "").localeCompare(String(second.updatedAt || ""))
+    ))
     .at(-1) || null;
 }
 
-export function buildItemsForPeriod(services, readings, pricing, period) {
-  return services.map((service) => {
+export function buildItemsForPeriod(services, readings, pricing, period, valueOverrides = {}) {
+  return sortServices(services).map((service) => {
     const resolved = resolvePrice(pricing?.[service.id]?.entries || [], period) || {
       effectiveFrom: "",
       value: "0",
     };
+    const overriddenValue = Object.prototype.hasOwnProperty.call(valueOverrides, service.id)
+      ? valueOverrides[service.id]
+      : resolved.value;
     const base = { ...service, priceEffectiveFrom: resolved.effectiveFrom };
 
-    if (service.type === "fixed") return { ...base, sum: String(resolved.value ?? "0") };
+    if (service.type === "fixed") return { ...base, sum: String(overriddenValue ?? "0") };
     if (service.type === "meter") {
       return {
         ...base,
         prev: String(readings?.[service.id]?.prev ?? ""),
         curr: String(readings?.[service.id]?.curr ?? ""),
-        tariff: String(resolved.value ?? "0"),
+        tariff: String(overriddenValue ?? "0"),
       };
     }
-    return { ...base, tariff: String(resolved.value ?? "0") };
+    return { ...base, tariff: String(overriddenValue ?? "0") };
   });
+}
+
+export function manualReadingsFromFollowingRecord(services, period, followingRecord) {
+  const isFollowingMonth = isBillingPeriod(period)
+    && shiftBillingPeriod(period, 1) === followingRecord?.period;
+
+  return Object.fromEntries(
+    meterServiceIds(services).map((serviceId) => {
+      const followingService = isFollowingMonth
+        ? followingRecord?.services?.find((service) => service.id === serviceId)
+        : null;
+      const current = String(followingService?.prev ?? "").trim();
+      return [serviceId, { prev: "", curr: current }];
+    }),
+  );
 }
 
 export function calculateState(items) {
@@ -219,39 +321,76 @@ export function formatNumber(value) {
   return NUMBER_FORMATTER.format(Number(value) || 0);
 }
 
-export function buildPaymentMessage(items, calculation) {
-  const lines = items.map((item, index) => {
+export function buildPaymentMessage(items, calculation, template = "detailed") {
+  const detailedLines = items.map((item, index) => {
     const entry = calculation.entries[index];
     if (item.type === "fixed") {
-      return `${item.icon} ${item.name} — ${formatMoney(entry.amount)}`;
+      return `${serviceSymbol(item)} ${item.name} — ${formatMoney(entry.amount)}`;
     }
 
-    return `${item.icon} ${item.name} — ${formatNumber(entry.usage)} ${item.unit} × ${formatMoney(parseDecimal(item.tariff))} = ${formatMoney(entry.amount)}`;
+    return `${serviceSymbol(item)} ${item.name} — ${formatNumber(entry.usage)} ${item.unit} × ${formatMoney(parseDecimal(item.tariff))} = ${formatMoney(entry.amount)}`;
   });
 
-  const meterReadings = items
+  const amountLines = items.map((item, index) => `${item.name} — ${formatMoney(calculation.entries[index].amount)}`);
+  const meterItems = items.filter((item) => item.type === "meter");
+  const meterReadings = meterItems
     .filter((item) => item.type === "meter")
     .map((item) => {
       const readingName = item.id === "electricity" || item.name === "Електроенергія" ? "Світло" : item.name;
-      return `${item.icon} ${readingName} — ${String(item.curr ?? "").trim() || String(item.prev ?? "0")}`;
-    })
-    .join("\n");
+      return `${serviceSymbol(item)} ${readingName} — ${String(item.curr ?? "").trim() || String(item.prev ?? "0")}`;
+    });
+
+  if (template === "compact") {
+    const compactReadings = meterItems.map((item) => {
+      const readingName = item.id === "electricity" || item.name === "Електроенергія" ? "Світло" : item.name;
+      return `${readingName}: ${String(item.curr ?? "").trim() || String(item.prev ?? "0")}`;
+    });
+    return `Комунальні платежі
+
+${amountLines.join("\n")}
+
+Показники: ${compactReadings.join(" · ")}
+
+Разом: ${formatMoney(calculation.roundedTotal)}`;
+  }
+
+  if (template === "official") {
+    const officialReadings = meterItems.map((item) => {
+      const readingName = item.id === "electricity" || item.name === "Електроенергія" ? "Світло" : item.name;
+      return `- ${readingName}: ${String(item.curr ?? "").trim() || String(item.prev ?? "0")}`;
+    });
+    return `НАРАХУВАННЯ
+
+${amountLines.map((line) => `- ${line}`).join("\n")}
+
+ПОКАЗНИКИ ЛІЧИЛЬНИКІВ
+${officialReadings.join("\n")}
+
+ДО СПЛАТИ: ${formatMoney(calculation.roundedTotal)}`;
+  }
 
   return `Вітаю 👋
 
-${lines.slice(0, 4).join("\n\n")}
-
-${lines.slice(4).join("\n")}
+Нарахування:
+${detailedLines.join("\n")}
 
 📟 Показники лічильників:
-${meterReadings}
+${meterReadings.join("\n")}
 
 ━━━━━━━━━━━━━━
 
 💰 Разом до сплати: ${formatMoney(calculation.roundedTotal)}`;
 }
 
-export function createMonthRecord({ period, items, savedAt, updatedAt, previousSavedAt = "" }) {
+export function createMonthRecord({
+  period,
+  items,
+  savedAt,
+  updatedAt,
+  previousSavedAt = "",
+  messageTemplate = "detailed",
+  manualEntry = false,
+}) {
   const calculation = calculateState(items);
   const timestamp = updatedAt || new Date().toISOString();
   const services = items.map((item, index) => {
@@ -260,6 +399,9 @@ export function createMonthRecord({ period, items, savedAt, updatedAt, previousS
       id: item.id,
       name: item.name,
       icon: item.icon,
+      iconKey: item.iconKey || "",
+      order: Number(item.order) || index,
+      custom: Boolean(item.custom),
       type: item.type,
       unit: item.unit || "",
       linkedTo: item.linkedTo || "",
@@ -277,7 +419,9 @@ export function createMonthRecord({ period, items, savedAt, updatedAt, previousS
     services,
     exactTotal: calculation.total,
     payableTotal: calculation.roundedTotal,
-    message: buildPaymentMessage(items, calculation),
+    message: buildPaymentMessage(items, calculation, messageTemplate),
+    messageTemplate,
+    manualEntry: Boolean(manualEntry),
     photoServiceIds: [],
     savedAt: previousSavedAt || savedAt || timestamp,
     updatedAt: timestamp,
@@ -289,6 +433,9 @@ export function recordToItems(record) {
     id: service.id,
     name: service.name,
     icon: service.icon,
+    iconKey: service.iconKey || "",
+    order: Number(service.order) || 0,
+    custom: Boolean(service.custom),
     type: service.type,
     unit: service.unit,
     linkedTo: service.linkedTo,
@@ -300,7 +447,7 @@ export function recordToItems(record) {
   }));
 }
 
-export function aggregateAnalytics(records, year) {
+export function aggregateAnalytics(records, year, services = SERVICE_CATALOG) {
   const normalizedYear = String(year ?? "");
   const selectedRecords = (Array.isArray(records) ? records : [])
     .filter((record) => isBillingPeriod(record?.period) && record.period.startsWith(`${normalizedYear}-`))
@@ -312,7 +459,7 @@ export function aggregateAnalytics(records, year) {
   }));
 
   const usageByService = Object.fromEntries(
-    METER_SERVICE_IDS.map((serviceId) => [
+    meterServiceIds(services).map((serviceId) => [
       serviceId,
       selectedRecords.map((record) => ({
         period: record.period,
@@ -360,6 +507,7 @@ export function migrateLegacyState(legacyState, fallbackPeriod) {
 
   return {
     selectedPeriod: period,
+    services: SERVICE_CATALOG.map((service) => ({ ...service })),
     pricing,
     draft: {
       period,

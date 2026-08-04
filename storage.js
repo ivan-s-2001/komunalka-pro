@@ -1,6 +1,6 @@
 const DATABASE_NAME = "komunalka_pro";
-const DATABASE_VERSION = 1;
-const STORE_NAMES = ["meta", "pricing", "drafts", "records", "photos"];
+const DATABASE_VERSION = 3;
+const STORE_NAMES = ["meta", "services", "pricing", "drafts", "records", "photos"];
 
 function requestResult(request) {
   return new Promise((resolve, reject) => {
@@ -28,6 +28,7 @@ function openDatabase() {
     request.addEventListener("upgradeneeded", () => {
       const database = request.result;
       if (!database.objectStoreNames.contains("meta")) database.createObjectStore("meta", { keyPath: "key" });
+      if (!database.objectStoreNames.contains("services")) database.createObjectStore("services", { keyPath: "id" });
       if (!database.objectStoreNames.contains("pricing")) database.createObjectStore("pricing", { keyPath: "serviceId" });
       if (!database.objectStoreNames.contains("drafts")) database.createObjectStore("drafts", { keyPath: "period" });
       if (!database.objectStoreNames.contains("records")) database.createObjectStore("records", { keyPath: "period" });
@@ -64,14 +65,16 @@ export class KomunalkaRepository {
   }
 
   async initialize(migration) {
-    const transaction = this.database.transaction(["meta", "pricing", "drafts"], "readwrite");
+    const transaction = this.database.transaction(["meta", "services", "pricing", "drafts"], "readwrite");
     const meta = transaction.objectStore("meta");
+    const services = transaction.objectStore("services");
     const pricing = transaction.objectStore("pricing");
     const drafts = transaction.objectStore("drafts");
 
     meta.put({ key: "initialized", value: true });
     meta.put({ key: "schemaVersion", value: DATABASE_VERSION });
     meta.put({ key: "selectedPeriod", value: migration.selectedPeriod });
+    (migration.services || []).forEach((service) => services.put(service));
     Object.values(migration.pricing).forEach((record) => pricing.put(record));
     drafts.put(migration.draft);
     await transactionDone(transaction);
@@ -93,6 +96,32 @@ export class KomunalkaRepository {
     const transaction = this.database.transaction("pricing", "readonly");
     const records = await requestResult(transaction.objectStore("pricing").getAll());
     return Object.fromEntries(records.map((record) => [record.serviceId, record]));
+  }
+
+  async getServices() {
+    const transaction = this.database.transaction("services", "readonly");
+    return requestResult(transaction.objectStore("services").getAll());
+  }
+
+  async replaceServices(records) {
+    const transaction = this.database.transaction("services", "readwrite");
+    const services = transaction.objectStore("services");
+    services.clear();
+    records.forEach((record) => services.put(record));
+    await transactionDone(transaction);
+  }
+
+  async putService(record) {
+    const transaction = this.database.transaction("services", "readwrite");
+    transaction.objectStore("services").put(record);
+    await transactionDone(transaction);
+  }
+
+  async addServiceWithPricing(service, pricing) {
+    const transaction = this.database.transaction(["services", "pricing"], "readwrite");
+    transaction.objectStore("services").put(service);
+    transaction.objectStore("pricing").put(pricing);
+    await transactionDone(transaction);
   }
 
   async putPricing(record) {

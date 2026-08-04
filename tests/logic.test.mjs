@@ -11,12 +11,17 @@ import {
   formatBillingPeriod,
   isDecimalInput,
   isBillingPeriod,
+  manualReadingsFromFollowingRecord,
   meterUsage,
+  meterServiceIds,
   migrateLegacyState,
   parseDecimal,
   resolvePrice,
+  serviceInitial,
   shiftBillingPeriod,
+  upsertPriceEntry,
   validateItem,
+  validateServiceDefinition,
 } from "../logic.js";
 
 const items = [
@@ -49,6 +54,23 @@ test("обирає останнє налаштоване значення цін
   assert.deepEqual(resolvePrice(entries, "2024-12"), entries[2]);
 });
 
+test("зберігає кожну фактичну зміну тарифу, навіть у тому самому місяці", () => {
+  const initial = { serviceId: "electricity", entries: [{ effectiveFrom: "2000-01", value: "4.32" }] };
+  const changed = upsertPriceEntry(initial, "electricity", "2026-07", "5.10", "2026-07-01T00:00:00.000Z");
+  const corrected = upsertPriceEntry(changed, "electricity", "2026-07", "5.25", "2026-07-02T00:00:00.000Z");
+  assert.equal(corrected.entries.length, 3);
+  assert.equal(corrected.entries.at(-1).value, "5.25");
+  assert.equal(resolvePrice(corrected.entries, "2025-01").value, "5.25");
+});
+
+test("перевіряє власні категорії та підтримує літеру замість іконки", () => {
+  const services = [...SERVICE_CATALOG, { id: "custom-internet", name: "Інтернет", type: "fixed" }];
+  assert.equal(serviceInitial(" інтернет "), "І");
+  assert.match(validateServiceDefinition({ name: "Інтернет", type: "fixed" }, services).name, /вже існує/);
+  assert.deepEqual(validateServiceDefinition({ name: "Газ", type: "meter", unit: "м³" }, services), {});
+  assert.ok(meterServiceIds([...services, { id: "custom-gas", name: "Газ", type: "meter", unit: "м³", order: 99 }]).includes("custom-gas"));
+});
+
 test("застосовує поточні ціни до фіксованих, лічильникових і пов’язаних послуг", () => {
   const pricing = Object.fromEntries(SERVICE_CATALOG.map((service) => [
     service.id,
@@ -67,6 +89,42 @@ test("застосовує поточні ціни до фіксованих, л
   assert.equal(calculation.entries.find((entry) => entry.serviceId === "electricity").amount, 50);
 });
 
+test("ручні значення замінюють поточні суми й тарифи лише в чернетці", () => {
+  const pricing = Object.fromEntries(SERVICE_CATALOG.map((service) => [
+    service.id,
+    { serviceId: service.id, entries: [{ effectiveFrom: "2000-01", value: "10" }] },
+  ]));
+  const calculatedItems = buildItemsForPeriod(
+    SERVICE_CATALOG,
+    { electricity: { prev: "100", curr: "102" } },
+    pricing,
+    "2025-03",
+    { rent: "4500", electricity: "7,50" },
+  );
+
+  assert.equal(calculatedItems.find((item) => item.id === "rent").sum, "4500");
+  assert.equal(calculatedItems.find((item) => item.id === "electricity").tariff, "7,50");
+  assert.equal(calculateState(calculatedItems).entries.find((entry) => entry.serviceId === "electricity").amount, 15);
+});
+
+test("ручний місяць бере «Стало» лише з «Було» безпосередньо наступного місяця", () => {
+  const august = {
+    period: "2026-08",
+    services: [
+      { id: "hot_water", prev: "204" },
+      { id: "cold_water", prev: "" },
+      { id: "electricity", prev: "26010" },
+    ],
+  };
+  const july = manualReadingsFromFollowingRecord(SERVICE_CATALOG, "2026-07", august);
+  const june = manualReadingsFromFollowingRecord(SERVICE_CATALOG, "2026-06", august);
+
+  assert.deepEqual(july.hot_water, { prev: "", curr: "204" });
+  assert.deepEqual(july.cold_water, { prev: "", curr: "" });
+  assert.deepEqual(july.electricity, { prev: "", curr: "26010" });
+  assert.deepEqual(june.electricity, { prev: "", curr: "" });
+});
+
 test("збережений місяць залишається незмінним після зміни тарифу", () => {
   const pricing = Object.fromEntries(SERVICE_CATALOG.map((service) => [
     service.id,
@@ -81,6 +139,12 @@ test("збережений місяць залишається незмінни�
   pricing.electricity.entries[0].value = "99";
   assert.equal(record.services.find((service) => service.id === "electricity").price, "10");
   assert.equal(record.services.find((service) => service.id === "electricity").amount, 10);
+});
+
+test("позначає запис, створений вручну", () => {
+  const record = createMonthRecord({ period: "2025-03", items, manualEntry: true });
+  assert.equal(record.manualEntry, true);
+  assert.equal(record.services.find((service) => service.name === "Оренда").price, "6000");
 });
 
 test("аналітика сортує місяці й зберігає пропуски між ними", () => {
@@ -127,6 +191,17 @@ test("повідомлення містить показники та округ
   assert.match(message, /Холодна вода — 202/);
   assert.match(message, /Світло — 25419/);
   assert.match(message, /Разом до сплати: 7 024,00 ₴/);
+});
+
+test("підтримує компактне й офіційне оформлення повідомлення", () => {
+  const calculation = calculateState(items);
+  const compact = buildPaymentMessage(items, calculation, "compact");
+  const official = buildPaymentMessage(items, calculation, "official");
+  assert.match(compact, /Показники: Гаряча вода: 199/);
+  assert.match(compact, /Разом: 7 024,00 ₴/);
+  assert.match(official, /НАРАХУВАННЯ/);
+  assert.match(official, /ДО СПЛАТИ: 7 024,00 ₴/);
+  assert.doesNotMatch(official, /[👋📟💰🏠🏢🚿♨️💧⚡🧾🔥]/u);
 });
 
 test("працює з минулими розрахунковими періодами", () => {
