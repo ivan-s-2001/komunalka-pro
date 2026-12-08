@@ -1,8 +1,8 @@
-import {calculate,finalize,shiftPeriod,localPeriod,paymentText,decimal,money} from './domain/billing.js';
-import {selectMonth,getDraft,saveMonth,editMonth,cancelEdit,changeTariff,applyTariffs,validateState,readingConflicts,syncPreviousReadings,fillMissingDefaults,recordPayment,nextOpenPeriod,discardMonthDraft} from './domain/state.js';
+import {calculate,finalize,shiftPeriod,reportText} from './domain/billing.js';
+import {selectMonth,getDraft,saveMonth,editMonth,cancelEdit,changeTariff,applyTariffs,validateState,readingConflicts,syncPreviousReadings,fillMissingDefaults,nextOpenPeriod,discardMonthDraft} from './domain/state.js';
 import {Repository} from './data/repository.js';
 import {el,monthView,historyView,analyticsView,settingsView,updateCalculation} from './ui/view.js';
-import {download,copyText,paymentImage,shareFile} from './ui/share.js';
+import {download,copyText,reportImage,shareFile} from './ui/share.js';
 const root=document.querySelector('#view'),status=document.querySelector('#save-status'),notice=document.querySelector('#notice'),nav=document.querySelector('nav');
 const dialog=document.querySelector('#dialog'),dialogBody=document.querySelector('#dialog-content'),dialogTitle=document.querySelector('#dialog-title');
 let state,repo,tab='month',revision=0,queue=Promise.resolve(),blocked=false,showErrors=false,noticeTimer,pending=0,busy=false;
@@ -53,7 +53,7 @@ function modal(title,...body){dialogTitle.textContent=title;dialogBody.replaceCh
 function closeModal(){if(dialog.open)dialog.close();}
 function actionButton(label,action,primary=false){return el('button',{type:'button',class:'button '+(primary?'button--primary':'button--secondary'),data:{action}},label);}
 function showShare(record){
-  const text=paymentText(record);
+  const text=reportText(record);
   const pre=el('pre',{class:'share-preview',text});
   modal('Поделиться расчётом',pre,
     el('div',{class:'actions'},actionButton('Копировать текст','copy-share',true),actionButton('Поделиться PNG','png-share')),
@@ -105,18 +105,6 @@ async function onAction(a,button){
     case 'confirm-save-share':await saveCurrent(true,true);break;
     case 'confirm-save':await saveCurrent(true);break;
     case 'sync-previous':syncPreviousReadings(state);persist();render();break;
-    case 'payment':{
-      const rec=state.records[state.selected];if(!rec)throw new Error('Нет сохранённого расчёта');
-      const input=el('input',{id:'payment-value',class:'field__input',type:'text',inputmode:'decimal',value:rec.result.due?decimal(rec.result.due,2):'',maxlength:'32',placeholder:'0,00'});
-      dialog.paymentPeriod=rec.period;
-      modal('Внести оплату',el('p',{text:'Остаток к оплате: '+money(rec.result.due)}),el('label',{class:'field'},el('span',{class:'field__label',text:'Сумма нового платежа, ₽'}),input),actionButton('Записать платёж','confirm-payment',true));
-      input.focus();input.select();break;
-    }
-    case 'confirm-payment':{
-      const input=document.querySelector('#payment-value'),next=structuredClone(state);
-      recordPayment(next,dialog.paymentPeriod,input.value);
-      if(await commitState(next)){closeModal();render();toast('Оплата учтена');}break;
-    }
     case 'discard-draft':modal('Очистить черновик?',el('p',{text:'Введённые показания и суммы этого черновика будут удалены. Сохранённая история и тарифы не изменятся.'}),actionButton('Очистить','confirm-discard'));break;
     case 'confirm-discard':{
       const next=structuredClone(state);discardMonthDraft(next,state.selected);
@@ -131,16 +119,16 @@ async function onAction(a,button){
       showShare(finalize(d));break;
     }
     case 'share-record':showShare(state.records[state.selected]);break;
-    case 'copy-share':await copyText(paymentText(dialog.record));toast('Текст скопирован');break;
+    case 'copy-share':await copyText(reportText(dialog.record));toast('Текст скопирован');break;
     case 'png-share':case 'download-png':{
-      const rec=dialog.record,blob=await paymentImage(rec),name='kvartplata-'+rec.period+'.png';
+      const rec=dialog.record,blob=await reportImage(rec),name='kvartplata-'+rec.period+'.png';
       if(a==='download-png')await download(blob,name);else await shareFile(blob,name);break;
     }
     case 'backup':await download(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),'kvartplata-backup.json');break;
     case 'restore':filePicker('.json,application/json',async file=>{
       if(file.size>15*1024*1024)throw new Error('Слишком большой файл');
       const next=validateState(JSON.parse(await file.text()));
-      dialog.pendingState=next;modal('Восстановление',el('p',{text:'В резервной копии месяцев: '+Object.keys(next.records).length+'. Текущие данные будут заменены. Сначала сохраните резервную копию.'}),actionButton('Скачать текущую копию','backup'),actionButton('Заменить данные','confirm-restore',true));
+      dialog.pendingState=next;modal('Восстановление',el('p',{text:'В резервной копии месяцев: '+Object.keys(next.records).length+'. Текущие данные будут заменены. Старые суммы фактической оплаты не переносятся. Сначала сохраните резервную копию.'}),actionButton('Скачать текущую копию','backup'),actionButton('Заменить данные','confirm-restore',true));
     });break;
     case 'confirm-restore':await replaceState(dialog.pendingState);break;
   }
@@ -179,7 +167,7 @@ root.addEventListener('submit',e=>{
 document.querySelector('#dialog-close').addEventListener('click',()=>{if(!busy)closeModal();});
 dialog.addEventListener('keydown',e=>{
   if(e.key!=='Enter'||e.isComposing||e.target.tagName!=='INPUT')return;
-  const action=e.target.id==='payment-value'?'confirm-payment':e.target.id==='period-value'?'confirm-period':null;
+  const action=e.target.id==='period-value'?'confirm-period':null;
   if(action){e.preventDefault();onAction(action,e.target).catch(err=>toast(err.message,true));}
 });
 dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});

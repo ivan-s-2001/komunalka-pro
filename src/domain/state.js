@@ -1,10 +1,10 @@
-import { METERS, isPeriod, newDraft, finalize, setTariff, localPeriod, shiftPeriod, parseScaled, resolveTariff, decimal, calculate } from './billing.js';
-export const SCHEMA_VERSION=1;
+import { METERS, isPeriod, newDraft, finalize, setTariff, localPeriod, shiftPeriod, parseScaled, resolveTariff } from './billing.js';
+export const SCHEMA_VERSION=2;
 export function emptyState(period=localPeriod()) {
   return {version:SCHEMA_VERSION,revision:0,selected:period,tariffs:Object.fromEntries([...METERS.map(m=>m.id),'rent'].map(id=>[id,[]])),records:{},drafts:{}};
 }
 export function validateState(input) {
-  if(!input||input.version!==SCHEMA_VERSION||!isPeriod(input.selected)||!Number.isSafeInteger(input.revision)||input.revision<0) throw new Error('Неподдерживаемая версия резервной копии');
+  if(!input||![1,SCHEMA_VERSION].includes(input.version)||!isPeriod(input.selected)||!Number.isSafeInteger(input.revision)||input.revision<0) throw new Error('Неподдерживаемая версия резервной копии');
   const map=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
   if(!map(input.records)||!map(input.drafts)||!map(input.tariffs))throw new Error('Некорректная структура резервной копии');
   const s=emptyState(input.selected);s.revision=input.revision;
@@ -15,8 +15,8 @@ export function validateState(input) {
   const checkDraft=(d,p)=>{
     if(!map(d)||d.period!==p||!map(d.meters)||typeof d.note!=='string'||d.note.length>500)throw new Error('Некорректный черновик');
     for(const m of METERS)for(const k of ['prev','curr','rate'])if(typeof d.meters[m.id]?.[k]!=='string'||d.meters[m.id][k].length>40)throw new Error('Некорректное показание');
-    for(const k of ['rent','extra','credit','paid'])if(typeof d[k]!=='string'||d[k].length>40)throw new Error('Некорректная сумма');
-    return {period:p,meters:Object.fromEntries(METERS.map(m=>[m.id,Object.fromEntries(['prev','curr','rate'].map(k=>[k,d.meters[m.id][k]]))])),rent:d.rent,extra:d.extra,credit:d.credit,paid:d.paid,note:d.note,rememberTariffs:typeof d.rememberTariffs==='boolean'?d.rememberTariffs:undefined};
+    for(const k of ['rent','extra','credit'])if(typeof d[k]!=='string'||d[k].length>40)throw new Error('Некорректная сумма');
+    return {period:p,meters:Object.fromEntries(METERS.map(m=>[m.id,Object.fromEntries(['prev','curr','rate'].map(k=>[k,d.meters[m.id][k]]))])),rent:d.rent,extra:d.extra,credit:d.credit,note:d.note,rememberTariffs:typeof d.rememberTariffs==='boolean'?d.rememberTariffs:undefined};
   };
   for(const [p,d] of Object.entries(input.drafts||{})){if(!isPeriod(p))throw new Error('Некорректный месяц');s.drafts[p]=checkDraft(d,p);}
   for(const [p,r] of Object.entries(input.records||{})){
@@ -106,17 +106,6 @@ export function applyTariffs(state){
   for(const m of METERS){const rate=resolveTariff(state.tariffs[m.id],d.period);if(rate!=='')d.meters[m.id].rate=rate;}
 }
 
-export function recordPayment(state,period,value){
-  const record=state.records[period];
-  if(!record||state.drafts[period])throw new Error('Сначала завершите редактирование месяца');
-  const added=parseScaled(value,2);
-  if(added<=0)throw new Error('Введите сумму больше нуля');
-  const total=record.result.paid+added;
-  if(!Number.isSafeInteger(total))throw new Error('Слишком большая сумма');
-  const draft=structuredClone(record.draft);draft.paid=decimal(total,2);
-  const updated=finalize(draft,record.savedAt);updated.updatedAt=new Date().toISOString();
-  state.records[period]=updated;return updated;
-}
 export function nextOpenPeriod(state,today=localPeriod()){
   if(!state.records[today])return today;
   let p=today;
@@ -130,7 +119,7 @@ export function isMeaningfulDraft(state,draft){
   if(state.records[draft.period])return true;
   const fresh=newDraft(state,draft.period);
   const differs=(value,defaultValue)=>value.trim()!==''&&value!==defaultValue;
-  return Boolean(draft.note.trim())||['rent','extra','credit','paid'].some(k=>differs(draft[k],fresh[k]))||
+  return Boolean(draft.note.trim())||['rent','extra','credit'].some(k=>differs(draft[k],fresh[k]))||
     METERS.some(m=>['prev','curr','rate'].some(k=>differs(draft.meters[m.id][k],fresh.meters[m.id][k])));
 }
 export function discardMonthDraft(state,period){

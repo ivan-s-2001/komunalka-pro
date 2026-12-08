@@ -49,9 +49,9 @@ function summary(r,period){
   return el('section',{class:'total-card','aria-label':'Итог расчёта'},
     el('div',{class:'total-card__glow','aria-hidden':'true'}),
     periodNav(period),
-    el('div',{class:'total-row'},el('div',{class:'total-main'},el('p',{class:'total-label',data:{summary:'label'},text:r?.ok?'Осталось оплатить':'К оплате'}),el('p',{class:'total-value',data:{summary:'due'},text:r?.ok?money(r.due):'—'}))),
-    el('div',{class:'total-footer'},el('span',{data:{summary:'details'},text:r?.ok?'Начислено '+money(r.accrued)+' · оплачено '+money(r.paid):'Введите показания и тарифы'})),
-    el('p',{class:'total-overpayment',data:{summary:'overpayment'},text:r?.overpayment?'Переплата '+money(r.overpayment):''}));
+    el('div',{class:'total-row'},el('div',{class:'total-main'},el('p',{class:'total-label',data:{summary:'label'},text:'Итого за месяц'}),el('p',{class:'total-value',data:{summary:'due'},text:r?.ok?money(r.total):'—'}))),
+    el('div',{class:'total-footer'},el('span',{data:{summary:'details'},text:r?.ok?'Аренда '+money(r.rent)+' · коммунальные '+money(r.utilities):'Введите показания и тарифы'})),
+    el('p',{class:'total-credit',data:{summary:'unused-credit'},text:r?.unusedCredit?'Неиспользованный зачёт '+money(r.unusedCredit):''}));
 }
 function sectionTitle(title,kicker){
   return el('div',{class:'section-heading'},el('div',{},el('p',{class:'section-kicker',text:kicker}),el('h1',{text:title})));
@@ -64,8 +64,8 @@ function breakdown(r){
   return [amount('Аренда',r.rent),amount('Коммунальные услуги',r.utilities),
     ...(r.extra?[amount('Дополнительные начисления',r.extra)]:[]),
     amount('Начислено',r.accrued),...(r.credit?[amount('Зачёт',r.credit)]:[]),
-    ...(r.paid?[amount('Оплачено',r.paid)]:[]),amount('К оплате',r.due),
-    ...(r.overpayment?[amount('Переплата',r.overpayment)]:[])];
+    amount('Итого',r.total),
+    ...(r.unusedCredit?[amount('Неиспользованный зачёт',r.unusedCredit)]:[])];
 }
 export function monthView(state){
   const p=state.selected,d=getDraft(state),record=state.records[p];
@@ -77,11 +77,11 @@ export function monthView(state){
       el('div',{class:'services'},...METERS.map(m=>meterCard(m,d)),rentCard(d)),
       el('section',{class:'service-card stack adjustment-card'},
         expandable('Дополнительные начисления и зачёты','При необходимости',[
-          el('div',{class:'fields-grid two-columns'},field('Начисления, ₽','extra',d.extra),field('Зачёт / скидка, ₽','credit',d.credit),field('Уже оплачено, ₽','paid',d.paid)),
-          field('Комментарий','note',d.note,{kind:'text'})],{open:!['extra','credit','paid'].every(k=>d[k]==='0')||Boolean(d.note)})),
+          el('div',{class:'fields-grid two-columns'},field('Начисления, ₽','extra',d.extra),field('Зачёт / скидка, ₽','credit',d.credit)),
+          field('Комментарий','note',d.note,{kind:'text'})],{open:!['extra','credit'].every(k=>d[k]==='0')||Boolean(d.note)})),
       el('section',{class:'actions-card calc-actions'},
         el('div',{class:'continuity',data:{summary:'continuity'}}),
-        el('div',{class:'action-total'},el('span',{text:'К оплате'}),el('strong',{data:{summary:'bottom-total'},text:'—'})),
+        el('div',{class:'action-total'},el('span',{text:'Итого за месяц'}),el('strong',{data:{summary:'bottom-total'},text:'—'})),
         button('Сохранить месяц','save','primary'),
         button('Сохранить и поделиться','save-share'),
         expandable('Детали расчёта',null,el('div',{data:{summary:'breakdown'}})),
@@ -93,7 +93,7 @@ export function monthView(state){
   if(!record)return el('div',{},summary(null,p),heading('Нет данных'));
   const r=record.result;
   return el('div',{class:'stack'},summary(r,p),
-    el('div',{class:'quick-actions'},button(r.due?'Внести оплату':'Записать оплату','payment','primary'),button('Поделиться','share-record')),
+    button('Поделиться расчётом','share-record','primary'),
     sectionTitle('Расчёт','Сохранённый месяц'),
     el('aside',{class:'editing-banner editing-banner--saved'},el('span',{},icon('check')),el('p',{text:'Тарифы и показания зафиксированы.'})),
     el('div',{class:'services'},el('article',{class:'service-card saved-service'},serviceHeader({id:'rent',name:'Аренда',icon:'house'},money(r.rent),'Фиксированный платёж')),
@@ -120,9 +120,9 @@ export function updateCalculation(root,draft,showErrors=false,state=null){
   }
   const set=(key,text)=>{const n=root.querySelector('[data-summary="'+key+'"]');if(n)n.textContent=text;};
   const rentNode=root.querySelector('[data-amount="rent"]');if(rentNode){try{rentNode.textContent=money(parseScaled(draft.rent,2));}catch{rentNode.textContent='—';}}
-  set('label',r.ok?'Осталось оплатить':'К оплате');set('due',r.ok?money(r.due):'—');set('details',r.ok?'Начислено '+money(r.accrued)+' · оплачено '+money(r.paid):'Заполните все значения');
-  set('bottom-total',r.ok?money(r.due):'—');
-  set('overpayment',r.ok&&r.overpayment?'Переплата '+money(r.overpayment):'');
+  set('label','Итого за месяц');set('due',r.ok?money(r.total):'—');set('details',r.ok?'Аренда '+money(r.rent)+' · коммунальные '+money(r.utilities):'Заполните все значения');
+  set('bottom-total',r.ok?money(r.total):'—');
+  set('unused-credit',r.ok&&r.unusedCredit?'Неиспользованный зачёт '+money(r.unusedCredit):'');
   const b=root.querySelector('[data-summary="breakdown"]');
   if(b)b.replaceChildren(...(r.ok?breakdown(r):[el('p',{class:'muted',text:'Расчёт появится после заполнения полей.'})]));
   for(const node of root.querySelectorAll('[data-error]')){
@@ -145,8 +145,8 @@ export function historyView(state){
     !periods.length?el('div',{class:'empty-state'},el('div',{class:'empty-state__icon'},icon('history')),el('h2',{text:'Пока нет расчётов'}),el('p',{text:'Сохраните первый месяц, чтобы он появился в истории.'})):null,
     ...[...groups].map(([year,months])=>el('section',{class:'stack history-group'},el('h2',{class:'year-heading',text:year}),...months.map(p=>{
       const r=state.records[p],d=state.drafts[p];
-      const label=d?(r?'Редактируется':'Черновик'):r.result.due?'К оплате '+money(r.result.due):r.result.overpayment?'Переплата '+money(r.result.overpayment):'Нет остатка';
-      return el('button',{class:'history-row history-item',type:'button',data:{action:'open-month',period:p}},el('span',{class:'service-icon'},icon('calendar-days')),el('span',{class:'grow'},el('strong',{text:periodLabel(p)}),el('small',{class:'muted',text:label})),r?el('strong',{text:money(r.result.accrued)}):null,icon('chevron-right'));
+      const label=d?(r?'Редактируется':'Черновик'):'Сохранённый расчёт';
+      return el('button',{class:'history-row history-item',type:'button',data:{action:'open-month',period:p}},el('span',{class:'service-icon'},icon('calendar-days')),el('span',{class:'grow'},el('strong',{text:periodLabel(p)}),el('small',{class:'muted',text:label})),r?el('strong',{text:money(r.result.total)}):null,icon('chevron-right'));
     }))));
 }
 export function analyticsView(state){

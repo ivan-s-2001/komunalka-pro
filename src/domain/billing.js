@@ -71,14 +71,13 @@ export function calculate(draft) {
       catch(e){errors[meter.id+'.rate']=e.message;}
     }
   }
-  const rent=read('rent',draft.rent,2), extra=read('extra',draft.extra,2), credit=read('credit',draft.credit,2), paid=read('paid',draft.paid,2);
+  const rent=read('rent',draft.rent,2), extra=read('extra',draft.extra,2), credit=read('credit',draft.credit,2);
   if(Object.keys(errors).length) return {ok:false,errors,lines};
   try {
     const utilities=sumSafe(lines.map(x=>x.amount));
     const accrued=sumSafe([rent,utilities,extra]);
     const net=sumSafe([accrued,-credit]);
-    const balance=sumSafe([net,-paid]);
-    return {ok:true,errors,lines,rent,extra,credit,paid,utilities,accrued,net,balance,due:Math.max(0,balance),overpayment:Math.max(0,-balance)};
+    return {ok:true,errors,lines,rent,extra,credit,utilities,accrued,total:Math.max(0,net),unusedCredit:Math.max(0,-net)};
   }catch(e){return {ok:false,errors:{total:e.message},lines};}
 }
 export function resolveTariff(entries,period) {
@@ -97,18 +96,19 @@ export function newDraft(state,period) {
   return {period,meters:Object.fromEntries(METERS.map(m=>{
     const row=adjacent?prior.draft?.meters?.[m.id]:null;
     return [m.id,{prev:row?.curr??'',curr:'',rate:resolveTariff(state.tariffs[m.id],period)}];
-  })),rent:resolveTariff(state.tariffs.rent,period),extra:'0',credit:'0',paid:'0',note:''};
+  })),rent:resolveTariff(state.tariffs.rent,period),extra:'0',credit:'0',note:''};
 }
 export function finalize(draft,now=new Date().toISOString()) {
   if(!isPeriod(draft.period))throw new Error('Некорректный период');
   const result=calculate(draft);
   if(!result.ok)throw new Error('Исправьте ошибки расчёта');
-  return {period:draft.period,draft:structuredClone(draft),result,savedAt:now,source:'manual'};
+  const snapshot=structuredClone(draft);delete snapshot.paid; // legacy v1 field
+  return {period:draft.period,draft:snapshot,result,savedAt:now,source:'manual'};
 }
-export function paymentText(record) {
+export function reportText(record) {
   const {result:r,period}=record;
   return [periodLabel(period),...METERS.map(m=>{
     const x=r.lines.find(l=>l.id===m.id);
     return m.name+': '+quantity(x.prev)+' → '+quantity(x.curr)+' '+m.unit+'\nРасход '+quantity(x.usage)+' '+m.unit+' × '+decimal(x.rate,4)+' ₽ = '+money(x.amount);
-  }),'Аренда: '+money(r.rent),...(r.extra?['Доп. начисления: '+money(r.extra)]:[]),...(r.credit?['Зачёт: −'+money(r.credit)]:[]),'Начислено: '+money(r.accrued),'Оплачено: '+money(r.paid),'К оплате: '+money(r.due),...(r.overpayment?['Переплата: '+money(r.overpayment)]:[])].join('\n');
+  }),'Аренда: '+money(r.rent),...(r.extra?['Доп. начисления: '+money(r.extra)]:[]),...(r.credit?['Зачёт: −'+money(r.credit)]:[]),'Начислено: '+money(r.accrued),'Итого: '+money(r.total),...(r.unusedCredit?['Неиспользованный зачёт: '+money(r.unusedCredit)]:[])].join('\n');
 }

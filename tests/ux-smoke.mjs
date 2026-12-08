@@ -33,14 +33,9 @@ try{
   await page.locator('#dialog[open]').waitFor();
   assert.match(await page.locator('#dialog-content').innerText(),/12\s672,05/);
   await page.locator('#dialog-close').click();
-  await action('payment').click();
-  await page.locator('#payment-value').fill('0');
-  await action('confirm-payment').click();
-  await page.locator('[data-dialog-feedback]').filter({hasText:'больше нуля'}).waitFor();
-  await page.locator('#payment-value').fill('1000');
-  await action('confirm-payment').click();
-  await page.locator('#dialog[open]').waitFor({state:'hidden'});
-  assert.match(await page.locator('[data-summary="due"]').innerText(),/11\s672,05/);
+  assert.equal(await action('payment').count(),0);
+  assert.equal(await field('paid').count(),0);
+  assert.match(await page.locator('[data-summary="due"]').innerText(),/12\s672,05/);
   await openPeriod('2026-11');
   assert.equal(await field('hotWater.prev').inputValue(),'16');
   assert.equal(await field('hotWater.rate').inputValue(),'110');
@@ -62,5 +57,5 @@ try{
   await page.locator('[data-tab="month"]').click();
   await assertFits();
   assert.deepEqual(errors,[]);
-  console.log('UX smoke: first setup, save/share, payment validation, monthly carry-forward, reload, history, responsive light/dark — passed');
+  console.log('UX smoke: first setup, save/share, calculation-only history, monthly carry-forward, reload, history, responsive light/dark — passed');
 }finally{await browser.close();}
