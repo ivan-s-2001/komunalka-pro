@@ -1,4 +1,4 @@
-import { METERS, calculate, money, quantity, decimal, periodLabel, paymentText, shiftPeriod } from '../domain/billing.js';
+import { METERS, calculate, money, quantity, decimal, periodLabel, paymentText } from '../domain/billing.js';
 import {getDraft,readingConflicts} from '../domain/state.js';
 export function el(tag,props={},...children){
   const node=document.createElement(tag);
@@ -32,7 +32,7 @@ function periodNav(period){
 }
 function summary(r){
   return el('section',{class:'hero','aria-live':'polite'},
-    el('div',{class:'hero-label',text:r?.ok?'Осталось оплатить':'К оплате'}),
+    el('div',{class:'hero-label',data:{summary:'label'},text:r?.ok?'Осталось оплатить':'К оплате'}),
     el('div',{class:'hero-value',data:{summary:'due'},text:r?.ok?money(r.due):'—'}),
     el('p',{class:'hero-description',data:{summary:'details'},text:r?.ok?'Начислено '+money(r.accrued)+' · оплачено '+money(r.paid):'Введите показания и тарифы'}),
     el('p',{class:'hero-description',data:{summary:'overpayment'},text:r?.overpayment?'Переплата '+money(r.overpayment):''}));
@@ -42,6 +42,7 @@ export function monthView(state){
   if(d){
     const r=calculate(d);
     return el('div',{class:'stack'},periodNav(p),summary(r),
+      record?el('p',{class:'muted',text:'Редактирование сохранённого месяца'}):null,
       heading('Показания','Предыдущие значения переносятся из соседнего месяца.'),
       METERS.map(m=>meterCard(m,d)),
       el('section',{class:'card stack'},heading('Начисления и оплата'),field('Аренда, ₽','rent',d.rent),field('Дополнительные начисления, ₽','extra',d.extra),field('Зачёт / скидка, ₽','credit',d.credit),field('Уже оплачено, ₽','paid',d.paid),field('Комментарий','note',d.note,{kind:'text'})),
@@ -67,7 +68,7 @@ export function updateCalculation(root,draft,showErrors=false,state=null){
   const r=calculate(draft);
   const continuity=root.querySelector('[data-summary="continuity"]');
   if(continuity&&state){
-    const issues=readingConflicts(state,draft);
+    const issues=readingConflicts(state,draft).filter(x=>x.side==='previous'||r.ok);
     continuity.replaceChildren(...(issues.length?[el('p',{class:'error',text:'Проверьте стыковку показаний:'}),...issues.map(x=>el('p',{class:'muted',text:x.message})),...(issues.some(x=>x.side==='previous')?[button('Взять из предыдущего месяца','sync-previous','text-button')]:[])]:[]));
   }
   for(const m of METERS){
@@ -77,7 +78,7 @@ export function updateCalculation(root,draft,showErrors=false,state=null){
     if(usage)usage.textContent=line?'Расход '+quantity(line.usage)+' '+m.unit:'Расход —';
   }
   const set=(key,text)=>{const n=root.querySelector('[data-summary="'+key+'"]');if(n)n.textContent=text;};
-  set('due',r.ok?money(r.due):'—');set('details',r.ok?'Начислено '+money(r.accrued)+' · оплачено '+money(r.paid):'Заполните все значения');
+  set('label',r.ok?'Осталось оплатить':'К оплате');set('due',r.ok?money(r.due):'—');set('details',r.ok?'Начислено '+money(r.accrued)+' · оплачено '+money(r.paid):'Заполните все значения');
   set('overpayment',r.ok&&r.overpayment?'Переплата '+money(r.overpayment):'');
   const b=root.querySelector('[data-summary="breakdown"]');
   if(b)b.replaceChildren(...(r.ok?[amount('Коммунальные услуги',r.utilities),amount('Аренда',r.rent),amount('Дополнительно',r.extra),amount('Начислено',r.accrued),amount('Зачёт',r.credit),amount('Оплачено',r.paid),amount('К оплате',r.due)]:[el('p',{class:'muted',text:'Расчёт появится после заполнения полей.'})]));

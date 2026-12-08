@@ -1,29 +1,54 @@
 import {calculate,finalize,shiftPeriod,localPeriod,paymentText} from './domain/billing.js';
-import {selectMonth,getDraft,saveMonth,editMonth,cancelEdit,changeTariff,applyTariffs,validateState} from './domain/state.js';
+import {selectMonth,getDraft,saveMonth,editMonth,cancelEdit,changeTariff,applyTariffs,validateState,readingConflicts,syncPreviousReadings,fillMissingDefaults} from './domain/state.js';
 import {Repository} from './data/repository.js';
 import {el,monthView,historyView,analyticsView,settingsView,updateCalculation} from './ui/view.js';
 import {download,copyText,paymentImage,shareFile} from './ui/share.js';
 const root=document.querySelector('#view'),status=document.querySelector('#save-status'),notice=document.querySelector('#notice'),nav=document.querySelector('nav');
 const dialog=document.querySelector('#dialog'),dialogBody=document.querySelector('#dialog-content'),dialogTitle=document.querySelector('#dialog-title');
-let state,repo,tab='month',revision=0,queue=Promise.resolve(),blocked=false,showErrors=false,noticeTimer;
+let state,repo,tab='month',revision=0,queue=Promise.resolve(),blocked=false,showErrors=false,noticeTimer,pending=0,busy=false;
 const views={month:monthView,history:historyView,analytics:analyticsView,settings:settingsView};
 function toast(message,error=false){notice.textContent=message;notice.classList.toggle('error',error);notice.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice.hidden=true,4500);}
+function storageFailure(e){
+  blocked=true;status.textContent='Ошибка сохранения';
+  toast(e.message+' Скачайте резервную копию перед выходом.',true);
+  lockFields();
+}
+function lockFields(){
+  root.querySelectorAll('input,textarea,select').forEach(x=>x.disabled=blocked||busy);
+  nav.inert=busy;root.inert=busy;
+  dialog.querySelectorAll('button').forEach(x=>x.disabled=busy);
+}
 function persist(){
   if(blocked)return Promise.resolve(false);
-  const snapshot=structuredClone(state);status.textContent='Сохранение…';
+  const snapshot=structuredClone(state);pending++;status.textContent='Сохранение…';
   queue=queue.then(async()=>{
+    try{
+      if(blocked)return false;
+      revision=await repo.save(snapshot,revision);state.revision=revision;return true;
+    }catch(e){storageFailure(e);return false;}
+    finally{pending--;if(!blocked&&!pending)status.textContent='Сохранено на устройстве';}
+  });
+  return queue;
+}
+async function commitState(next){
+  if(busy||blocked)throw new Error('Сохранение недоступно');
+  busy=true;lockFields();status.textContent='Сохранение…';
+  try{
+    await queue;
     if(blocked)return false;
-    try{revision=await repo.save(snapshot,revision);state.revision=revision;status.textContent='Сохранено на устройстве';return true;}
-    catch(e){blocked=true;status.textContent='Ошибка сохранения';toast(e.message+' Скачайте резервную копию перед выходом.',true);return false;}
-  });return queue;
+    revision=await repo.save(next,revision);
+    next.revision=revision;state=next;status.textContent='Сохранено на устройстве';return true;
+  }catch(e){storageFailure(e);return false;}
+  finally{busy=false;lockFields();}
 }
 function render(){
   root.replaceChildren(views[tab](state));
   for(const button of nav.querySelectorAll('button'))button.setAttribute('aria-current',button.dataset.tab===tab?'page':'false');
-  if(tab==='month')updateCalculation(root,getDraft(state),showErrors);
+  if(tab==='month')updateCalculation(root,getDraft(state),showErrors,state);
+  lockFields();
 }
 function openTab(next){if(!views[next])return;tab=next;showErrors=false;render();window.scrollTo(0,0);}
-function openMonth(period){if(blocked)throw new Error('Сохранение заблокировано');selectMonth(state,period);persist();openTab('month');}
+function openMonth(period){if(busy)return;if(blocked)throw new Error('Сохранение заблокировано');selectMonth(state,period);persist();openTab('month');}
 function modal(title,...body){dialogTitle.textContent=title;dialogBody.replaceChildren(...body);if(!dialog.open)dialog.showModal();}
 function closeModal(){if(dialog.open)dialog.close();}
 function actionButton(label,action,primary=false){return el('button',{type:'button',class:'button '+(primary?'primary':'secondary'),data:{action}},label);}
@@ -40,27 +65,40 @@ function filePicker(accept,handler){
   file.addEventListener('change',()=>{if(file.files[0])handler(file.files[0]).catch(e=>toast(e.message,true));},{once:true});file.click();
 }
 async function replaceState(next){
-  await queue;if(blocked)throw new Error('Сохранение заблокировано. Перезапустите приложение.');
-  next.revision=revision;state=next;selectMonth(state,state.selected);const ok=await persist();render();if(ok)toast('Данные восстановлены');
+  next=structuredClone(next);selectMonth(next,next.selected);
+  if(await commitState(next)){closeModal();openTab('month');toast('Данные восстановлены');}
+}
+async function saveCurrent(allowDiscontinuity=false){
+  const d=getDraft(state);
+  showErrors=true;
+  const r=updateCalculation(root,d,true,state);
+  if(!r?.ok){root.querySelector('[aria-invalid="true"]')?.focus();throw new Error('Проверьте значения');}
+  const issues=readingConflicts(state,d);
+  if(issues.length&&!allowDiscontinuity){
+    modal('Показания не совпадают',el('p',{text:'Соседние сохранённые месяцы не будут изменены. Проверьте показания или подтвердите осознанное расхождение.'}),el('ul',{},...issues.map(i=>el('li',{text:i.message}))),actionButton('Сохранить с расхождением','confirm-save',true));
+    return;
+  }
+  const next=structuredClone(state);
+  saveMonth(next,{rememberTariffs:d.rememberTariffs??!state.records[d.period],allowDiscontinuity});
+  if(await commitState(next)){showErrors=false;closeModal();render();toast('Месяц сохранён');}
 }
 async function onAction(a,button){
+  if(busy)return;
   if(blocked&&!['backup','share-record','copy-share','png-share','download-png'].includes(a))throw new Error('Сохранение заблокировано. Скачайте резервную копию.');
   switch(a){
     case 'previous':openMonth(shiftPeriod(state.selected,-1));break;
     case 'next':openMonth(shiftPeriod(state.selected,1));break;
     case 'new-month':openMonth(localPeriod());break;
     case 'open-month':openMonth(button.dataset.period);break;
-    case 'save':{
-      const r=updateCalculation(root,getDraft(state),true);showErrors=true;
-      if(!r?.ok){root.querySelector('[aria-invalid="true"]')?.focus();throw new Error('Проверьте значения');}
-      saveMonth(state,{rememberTariffs:document.querySelector('#remember-tariffs')?.checked===true});showErrors=false;const ok=await persist();render();if(ok)toast('Месяц сохранён');break;
-    }
+    case 'save':await saveCurrent();break;
+    case 'confirm-save':await saveCurrent(true);break;
+    case 'sync-previous':syncPreviousReadings(state);persist();render();break;
     case 'edit':editMonth(state);persist();render();break;
     case 'cancel':cancelEdit(state);persist();render();break;
     case 'apply-tariffs':modal('Применить тарифы?',el('p',{text:'Тарифы в открытом черновике будут заменены тарифами из настроек за этот месяц.'}),actionButton('Применить','confirm-tariffs',true));break;
     case 'confirm-tariffs':applyTariffs(state);persist();closeModal();render();break;
     case 'share-draft':{
-      const d=getDraft(state);if(!calculate(d).ok){showErrors=true;updateCalculation(root,d,true);throw new Error('Заполните расчёт');}
+      const d=getDraft(state);if(!calculate(d).ok){showErrors=true;updateCalculation(root,d,true,state);throw new Error('Заполните расчёт');}
       showShare(finalize(d));break;
     }
     case 'share-record':showShare(state.records[state.selected]);break;
@@ -75,33 +113,48 @@ async function onAction(a,button){
       const next=validateState(JSON.parse(await file.text()));
       dialog.pendingState=next;modal('Восстановление',el('p',{text:'В резервной копии месяцев: '+Object.keys(next.records).length+'. Текущие данные будут заменены. Сначала сохраните резервную копию.'}),actionButton('Скачать текущую копию','backup'),actionButton('Заменить данные','confirm-restore',true));
     });break;
-    case 'confirm-restore':await replaceState(dialog.pendingState);closeModal();break;
+    case 'confirm-restore':await replaceState(dialog.pendingState);break;
   }
 }
 document.addEventListener('click',e=>{
   const button=e.target.closest('button');
-  if(!button||!state)return;
+  if(!button||!state||busy)return;
   if(button.dataset.tab){openTab(button.dataset.tab);return;}
   if(button.dataset.action)onAction(button.dataset.action,button).catch(err=>{if(err.name!=='AbortError')toast(err.message,true);});
 });
 root.addEventListener('input',e=>{
-  if(!state||blocked||!e.target.dataset.field)return;
+  if(!state||blocked||busy||!e.target.dataset.field)return;
   const d=getDraft(state);if(!d)return;
   const key=e.target.dataset.field,value=e.target.value;
   if(key.includes('.')){const [id,field]=key.split('.');d.meters[id][field]=value;}else d[key]=value;
-  persist();updateCalculation(root,d,showErrors);
+  persist();updateCalculation(root,d,showErrors,state);
 });
-root.addEventListener('change',e=>{if(e.target.dataset.control==='period'&&e.target.value)try{openMonth(e.target.value);}catch(err){toast(err.message,true);}});
+root.addEventListener('change',e=>{
+  if(busy||blocked)return;
+  if(e.target.id==='remember-tariffs'&&getDraft(state)){getDraft(state).rememberTariffs=e.target.checked;persist();}
+  if(e.target.dataset.control==='period'&&e.target.value)try{openMonth(e.target.value);}catch(err){toast(err.message,true);render();}
+});
 root.addEventListener('submit',e=>{
   if(!e.target.dataset.tariff)return;e.preventDefault();
-  if(blocked){toast('Сохранение заблокировано',true);return;}
+  if(blocked||busy){toast('Сохранение заблокировано',true);return;}
   const data=new FormData(e.target);
-  try{changeTariff(state,e.target.dataset.tariff,data.get('period'),data.get('value'));persist();render();toast('Тариф добавлен');}
+  try{changeTariff(state,e.target.dataset.tariff,data.get('period'),data.get('value'));const draft=getDraft(state);if(draft&&!state.records[draft.period])fillMissingDefaults(state,draft);render();persist().then(ok=>{if(ok)toast('Тариф добавлен');});}
   catch(err){toast(err.message,true);}
 });
-document.querySelector('#dialog-close').addEventListener('click',closeModal);
-dialog.addEventListener('click',e=>{if(e.target===dialog)closeModal();});
-globalThis.onNativeBack=()=>{if(dialog.open){closeModal();return true;}if(state&&tab!=='month'){openTab('month');return true;}return false;};
+document.querySelector('#dialog-close').addEventListener('click',()=>{if(!busy)closeModal();});
+dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+dialog.addEventListener('click',e=>{if(e.target===dialog&&!busy)closeModal();});
+globalThis.onNativeBack=async()=>{
+  if(busy)return true;
+  if(dialog.open){closeModal();return true;}
+  if(state&&tab!=='month'){openTab('month');return true;}
+  await queue;
+  if(blocked){toast('Данные не сохранены. Скачайте резервную копию.',true);return true;}
+  return false;
+};
+window.addEventListener('beforeunload',event=>{
+  if(pending||busy||blocked){event.preventDefault();event.returnValue='';}
+});
 async function initialize(){
   try{repo=await Repository.open();state=await repo.load();revision=state.revision;selectMonth(state,state.selected);render();await persist();}
   catch(e){root.replaceChildren(el('div',{class:'card stack'},el('h2',{text:'Не удалось открыть хранилище'}),el('p',{text:e.message})));status.textContent='Хранилище недоступно';}

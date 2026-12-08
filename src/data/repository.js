@@ -20,14 +20,15 @@ export class Repository {
     });
   }
   async save(state,expectedRevision){
-    const snapshot=structuredClone(state);snapshot.revision=expectedRevision+1;
+    if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||expectedRevision===Number.MAX_SAFE_INTEGER)throw new Error('Некорректная ревизия');
+    const snapshot=validateState(state);snapshot.revision=expectedRevision+1;
     return new Promise((resolve,reject)=>{
       const tx=this.db.transaction(STORE,'readwrite'), store=tx.objectStore(STORE);
       let conflict=false;
       const read=store.get(KEY);
       read.onsuccess=()=>{
         if((read.result?.revision??0)!==expectedRevision){conflict=true;tx.abort();return;}
-        store.put(snapshot,KEY);
+        try{store.put(snapshot,KEY);}catch{tx.abort();}
       };
       tx.oncomplete=()=>resolve(snapshot.revision);
       tx.onabort=()=>reject(conflict?new Error('Данные изменились в другой вкладке. Перезагрузите приложение.'):tx.error||new Error('Сохранение прервано'));

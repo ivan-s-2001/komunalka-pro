@@ -4,3 +4,5 @@
 .bottom-nav button[data-tab="month"] .nav-icon{mask:url("../../icons/ui/house.svg") center/contain no-repeat}.bottom-nav button[data-tab="history"] .nav-icon{mask:url("../../icons/ui/history.svg") center/contain no-repeat}.bottom-nav button[data-tab="analytics"] .nav-icon{mask:url("../../icons/ui/chart-no-axes-column-increasing.svg") center/contain no-repeat}.bottom-nav button[data-tab="settings"] .nav-icon{mask:url("../../icons/ui/settings.svg") center/contain no-repeat}
 
 .remember{display:flex;align-items:center;gap:12px;min-height:44px;font-size:13px;color:var(--muted)}.remember input{width:20px;height:20px;accent-color:var(--primary);flex:none}
+
+.continuity{display:grid;gap:6px}.continuity:empty{display:none}.button:disabled,input:disabled{opacity:.55;cursor:not-allowed}[inert]{pointer-events:none}

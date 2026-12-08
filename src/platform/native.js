@@ -12,5 +12,11 @@ if(Capacitor.isNativePlatform()){
     const result=await Filesystem.writeFile({path:safe,data,directory:Directory.Cache});
     await Share.share({title:'Квартплата',files:[result.uri],dialogTitle:'Сохранить или отправить'});
   }};
-  App.addListener('backButton',()=>{if(!globalThis.onNativeBack?.())App.exitApp();});
+  let handlingBack=false;
+  App.addListener('backButton',async()=>{
+    if(handlingBack)return;
+    handlingBack=true;
+    try{if(!(await globalThis.onNativeBack?.()))await App.exitApp();}
+    finally{handlingBack=false;}
+  });
 }
