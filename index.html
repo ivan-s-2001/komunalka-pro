@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f8f8fc" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#15151c" media="(prefers-color-scheme: dark)">
-<title>Квартплата</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon-192.png"><link rel="stylesheet" href="./src/ui/styles.css">
+<meta name="theme-color" content="#eaf3ff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#06101f" media="(prefers-color-scheme: dark)">
+<title>Квартплата</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon-192.png"><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./src/ui/styles.css">
 <script type="module" src="./src/main.js"></script></head>
-<body><header class="app-bar"><div><h1>Квартплата</h1><p id="save-status" role="status">Открываем данные…</p></div></header>
-<main id="view" aria-label="Содержимое"><p class="muted">Загрузка…</p></main>
+<body><div class="app-shell"><header class="app-header app-brand"><div class="brand"><span class="brand-mark"><span class="icon icon--wallet-cards"></span></span><strong>Квартплата</strong></div><p id="save-status" role="status">Открываем данные…</p></header>
+<main id="view" aria-label="Содержимое"><p class="muted">Загрузка…</p></main></div>
 <nav class="bottom-nav" aria-label="Основная навигация">
-<button type="button" data-tab="month" aria-current="page"><span class="nav-icon" style="--icon:url('./icons/ui/house.svg')"></span><span>Расчёт</span></button>
-<button type="button" data-tab="history"><span class="nav-icon" style="--icon:url('./icons/ui/history.svg')"></span><span>История</span></button>
-<button type="button" data-tab="analytics"><span class="nav-icon" style="--icon:url('./icons/ui/chart-no-axes-column-increasing.svg')"></span><span>Статистика</span></button>
-<button type="button" data-tab="settings"><span class="nav-icon" style="--icon:url('./icons/ui/settings.svg')"></span><span>Настройки</span></button></nav>
+<button class="nav-item is-active" type="button" data-tab="month" aria-current="page"><span class="nav-icon icon icon--wallet-cards" aria-hidden="true"></span><span>Расчёт</span></button>
+<button class="nav-item" type="button" data-tab="history"><span class="nav-icon icon icon--history" aria-hidden="true"></span><span>История</span></button>
+<button class="nav-item" type="button" data-tab="analytics"><span class="nav-icon icon icon--chart" aria-hidden="true"></span><span>Статистика</span></button>
+<button class="nav-item" type="button" data-tab="settings"><span class="nav-icon icon icon--settings" aria-hidden="true"></span><span>Настройки</span></button></nav>
 <dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-header"><h2 id="dialog-title"></h2><button class="button icon-button" id="dialog-close" type="button" aria-label="Закрыть">×</button></div><div id="dialog-content" class="stack"></div></dialog>
 <div id="notice" role="status" hidden></div></body></html>

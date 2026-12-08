@@ -43,7 +43,7 @@ async function commitState(next){
 }
 function render(){
   root.replaceChildren(views[tab](state));
-  for(const button of nav.querySelectorAll('button'))button.setAttribute('aria-current',button.dataset.tab===tab?'page':'false');
+  for(const button of nav.querySelectorAll('button')){const active=button.dataset.tab===tab;button.classList.toggle('is-active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}
   if(tab==='month')updateCalculation(root,getDraft(state),showErrors,state);
   lockFields();
 }
@@ -51,7 +51,7 @@ function openTab(next){if(!views[next])return;tab=next;showErrors=false;render()
 function openMonth(period){if(busy)return;if(blocked)throw new Error('Сохранение заблокировано');selectMonth(state,period);persist();openTab('month');}
 function modal(title,...body){dialogTitle.textContent=title;dialogBody.replaceChildren(...body);if(!dialog.open)dialog.showModal();}
 function closeModal(){if(dialog.open)dialog.close();}
-function actionButton(label,action,primary=false){return el('button',{type:'button',class:'button '+(primary?'primary':'secondary'),data:{action}},label);}
+function actionButton(label,action,primary=false){return el('button',{type:'button',class:'button '+(primary?'button--primary':'button--secondary'),data:{action}},label);}
 function showShare(record){
   const text=paymentText(record);
   const pre=el('pre',{class:'share-preview',text});
@@ -86,6 +86,16 @@ async function onAction(a,button){
   if(busy)return;
   if(blocked&&!['backup','share-record','copy-share','png-share','download-png'].includes(a))throw new Error('Сохранение заблокировано. Скачайте резервную копию.');
   switch(a){
+    case 'choose-period':{
+      const input=el('input',{id:'period-value',class:'field__input',type:'month',value:state.selected,min:'1900-01',max:'9999-12','aria-label':'Расчётный период'});
+      modal('Расчётный период',el('div',{class:'period-controls'},actionButton('‹','period-back'),input,actionButton('›','period-forward')),actionButton('Открыть месяц','confirm-period',true));break;
+    }
+    case 'period-back':case 'period-forward':{
+      const input=document.querySelector('#period-value');input.value=shiftPeriod(input.value,a==='period-back'?-1:1);break;
+    }
+    case 'confirm-period':{
+      const period=document.querySelector('#period-value').value;openMonth(period);closeModal();break;
+    }
     case 'previous':openMonth(shiftPeriod(state.selected,-1));break;
     case 'next':openMonth(shiftPeriod(state.selected,1));break;
     case 'new-month':openMonth(nextOpenPeriod(state));break;
@@ -95,9 +105,9 @@ async function onAction(a,button){
     case 'sync-previous':syncPreviousReadings(state);persist();render();break;
     case 'payment':{
       const rec=state.records[state.selected];if(!rec)throw new Error('Нет сохранённого расчёта');
-      const input=el('input',{id:'payment-value',type:'text',inputmode:'decimal',value:rec.result.due?decimal(rec.result.due,2):'',maxlength:'32',placeholder:'0,00'});
+      const input=el('input',{id:'payment-value',class:'field__input',type:'text',inputmode:'decimal',value:rec.result.due?decimal(rec.result.due,2):'',maxlength:'32',placeholder:'0,00'});
       dialog.paymentPeriod=rec.period;
-      modal('Внести оплату',el('p',{text:'Остаток к оплате: '+money(rec.result.due)}),el('label',{class:'field'},el('span',{class:'field-label',text:'Сумма нового платежа, ₽'}),input),actionButton('Записать платёж','confirm-payment',true));
+      modal('Внести оплату',el('p',{text:'Остаток к оплате: '+money(rec.result.due)}),el('label',{class:'field'},el('span',{class:'field__label',text:'Сумма нового платежа, ₽'}),input),actionButton('Записать платёж','confirm-payment',true));
       input.focus();break;
     }
     case 'confirm-payment':{

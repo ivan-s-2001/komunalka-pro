@@ -1,7 +1,7 @@
 import {cp,mkdir,rm,readFile,writeFile} from 'node:fs/promises';
 const native=process.argv.includes('--android');
 await rm('dist',{recursive:true,force:true});await mkdir('dist',{recursive:true});
-for(const p of ['index.html','manifest.webmanifest','service-worker.js','icons','src'])await cp(p,'dist/'+p,{recursive:true});
+for(const p of ['index.html','styles.css','manifest.webmanifest','service-worker.js','icons','src'])await cp(p,'dist/'+p,{recursive:true});
 await rm('dist/src/platform',{recursive:true,force:true});
 if(native){
  const {build}=await import('esbuild');
