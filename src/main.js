@@ -68,19 +68,19 @@ async function replaceState(next){
   next=structuredClone(next);selectMonth(next,next.selected);
   if(await commitState(next)){closeModal();openTab('month');toast('Данные восстановлены');}
 }
-async function saveCurrent(allowDiscontinuity=false){
+async function saveCurrent(allowDiscontinuity=false,shareAfter=false){
   const d=getDraft(state);
   showErrors=true;
   const r=updateCalculation(root,d,true,state);
   if(!r?.ok){root.querySelector('[aria-invalid="true"]')?.focus();throw new Error('Проверьте значения');}
   const issues=readingConflicts(state,d);
   if(issues.length&&!allowDiscontinuity){
-    modal('Показания не совпадают',el('p',{text:'Соседние сохранённые месяцы не будут изменены. Проверьте показания или подтвердите осознанное расхождение.'}),el('ul',{},...issues.map(i=>el('li',{text:i.message}))),actionButton('Сохранить с расхождением','confirm-save',true));
+    modal('Показания не совпадают',el('p',{text:'Соседние сохранённые месяцы не будут изменены. Проверьте показания или подтвердите осознанное расхождение.'}),el('ul',{},...issues.map(i=>el('li',{text:i.message}))),actionButton('Сохранить с расхождением',shareAfter?'confirm-save-share':'confirm-save',true));
     return;
   }
   const next=structuredClone(state);
   saveMonth(next,{rememberTariffs:d.rememberTariffs??!state.records[d.period],allowDiscontinuity});
-  if(await commitState(next)){showErrors=false;closeModal();render();toast('Месяц сохранён');}
+  if(await commitState(next)){showErrors=false;closeModal();render();window.scrollTo(0,0);if(shareAfter)showShare(state.records[d.period]);else toast('Месяц сохранён');}
 }
 async function onAction(a,button){
   if(busy)return;
@@ -101,6 +101,8 @@ async function onAction(a,button){
     case 'new-month':openMonth(nextOpenPeriod(state));break;
     case 'open-month':openMonth(button.dataset.period);break;
     case 'save':await saveCurrent();break;
+    case 'save-share':await saveCurrent(false,true);break;
+    case 'confirm-save-share':await saveCurrent(true,true);break;
     case 'confirm-save':await saveCurrent(true);break;
     case 'sync-previous':syncPreviousReadings(state);persist();render();break;
     case 'payment':{
@@ -155,6 +157,12 @@ root.addEventListener('input',e=>{
   const key=e.target.dataset.field,value=e.target.value;
   if(key.includes('.')){const [id,field]=key.split('.');d.meters[id][field]=value;}else d[key]=value;
   persist();updateCalculation(root,d,showErrors,state);
+});
+root.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.isComposing||e.target.tagName!=='INPUT'||!e.target.dataset.field?.endsWith('.curr'))return;
+  e.preventDefault();
+  const inputs=[...root.querySelectorAll('input[data-field$=".curr"]')],index=inputs.indexOf(e.target);
+  if(index>=0&&index<inputs.length-1)inputs[index+1].focus();else root.querySelector('[data-action="save"]')?.focus();
 });
 root.addEventListener('change',e=>{
   if(busy||blocked)return;
