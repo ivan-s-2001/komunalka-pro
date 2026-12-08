@@ -1,13 +1,13 @@
 {
-  "name": "komunalka-pro",
-  "version": "1.0.0",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "build": "esbuild app.js --bundle --format=iife --target=es2022 --minify --outfile=app.bundle.js",
-    "test": "node --test tests/logic.test.mjs"
-  },
-  "devDependencies": {
-    "esbuild": "^0.25.8"
-  }
+ "name":"komunalka-pro",
+ "version":"2.0.0",
+ "private":true,
+ "type":"module",
+ "scripts":{
+   "build":"node scripts/build.mjs",
+   "build:android":"node scripts/build.mjs --android",
+   "test":"node --test tests/billing-v2.test.mjs",
+   "test:legacy":"node --test tests/logic.test.mjs"
+ },
+ "devDependencies":{"esbuild":"^0.25.8"}
 }

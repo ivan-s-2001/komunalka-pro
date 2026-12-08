@@ -1,69 +1,9 @@
-const CACHE_NAME = "komunalka-pro-v31";
-const UI_ICONS = [
-  "house", "building-2", "shower-head", "waves", "droplet", "zap", "receipt-text", "flame",
-  "download", "calendar-days", "chevron-down", "check", "lock", "pencil", "rotate-ccw", "copy",
-  "sparkles", "shield-check", "history", "chart-no-axes-column-increasing", "settings", "wallet-cards",
-  "circle-alert", "x", "chevron-left", "chevron-right", "camera", "trash-2", "plus", "image", "eye",
-  "circle-dollar-sign", "gauge", "cloud-upload",
-].map((name) => `./icons/ui/${name}.svg`);
-const APP_SHELL = [
-  "./",
-  "./index.html",
-  "./styles.css?v=31",
-  "./app.bundle.js?v=31",
-  "./logic.js",
-  "./storage.js",
-  "./manifest.webmanifest",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./icons/apple-touch-icon.png",
-  ...UI_ICONS,
-];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
-  self.skipWaiting();
-});
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim()),
-  );
-});
-
-self.addEventListener("fetch", (event) => {
-  const request = event.request;
-  if (request.method !== "GET") return;
-
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", copy));
-          return response;
-        })
-        .catch(() => caches.match("./index.html")),
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      });
-    }),
-  );
+const CACHE='kvartplata-v2-5';
+const ASSETS=['./','./index.html','./manifest.webmanifest','./src/main.js','./src/domain/billing.js','./src/domain/state.js','./src/data/repository.js','./src/ui/view.js','./src/ui/share.js','./src/ui/styles.css','./icons/icon-192.png','./icons/icon-512.png',...['house','history','chart-no-axes-column-increasing','settings','zap','shower-head','droplet','chevron-right'].map(n=>'./icons/ui/'+n+'.svg')];
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('kvartplata-v2-')&&k!==CACHE).map(k=>caches.delete(k))))));
+self.addEventListener('fetch',e=>{
+  if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
+  if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).catch(()=>caches.open(CACHE).then(c=>c.match('./index.html'))));return;}
+  e.respondWith(caches.open(CACHE).then(c=>c.match(e.request).then(hit=>hit||fetch(e.request))));
 });
