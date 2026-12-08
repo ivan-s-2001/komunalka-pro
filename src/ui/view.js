@@ -1,5 +1,5 @@
 import { METERS, calculate, money, quantity, decimal, periodLabel, paymentText } from '../domain/billing.js';
-import {getDraft,readingConflicts} from '../domain/state.js';
+import {getDraft,readingConflicts,isMeaningfulDraft} from '../domain/state.js';
 export function el(tag,props={},...children){
   const node=document.createElement(tag);
   for(const [key,value] of Object.entries(props)){
@@ -49,7 +49,7 @@ export function monthView(state){
       el('section',{class:'card stack'},heading('Итого'),el('div',{data:{summary:'breakdown'}}),
         el('label',{class:'remember'},el('input',{type:'checkbox',id:'remember-tariffs',...((d.rememberTariffs??!record)?{checked:''}:{})}),'Запомнить эти тарифы для следующих месяцев'),
         el('div',{class:'continuity',data:{summary:'continuity'}}),
-        el('div',{class:'actions'},button('Сохранить месяц','save','primary'),button('Поделиться','share-draft')),record?button('Отменить редактирование','cancel'):null,
+        el('div',{class:'actions'},button('Сохранить месяц','save','primary'),button('Поделиться','share-draft')),record?button('Отменить редактирование','cancel'):button('Очистить черновик','discard-draft','text-button'),
         button('Применить тарифы из настроек','apply-tariffs','text-button')));
   }
   if(!record)return el('div',{},periodNav(p),heading('Нет данных'));
@@ -61,7 +61,7 @@ export function monthView(state){
       return el('section',{class:'card meter'},el('div',{class:'meter-head'},el('span',{class:'meter-icon '+m.id},icon(m.icon)),el('div',{class:'grow'},el('h3',{text:m.name}),el('p',{class:'muted',text:row.prev+' → '+row.curr+' '+m.unit})),line?el('strong',{text:money(line.amount)}):null),line?el('p',{class:'muted',text:quantity(line.usage)+' '+m.unit+' × '+decimal(line.rate,4)+' ₽'}):null);
     }),
     el('section',{class:'card stack'},heading('Расчёт'),[amount('Аренда',r.rent),amount('Коммунальные',r.utilities),amount('Дополнительно',r.extra),amount('Начислено',r.accrued),amount('Зачёт',r.credit),amount('Оплачено',r.paid),amount('Остаток',r.due)],
-      el('div',{class:'actions'},button('Поделиться','share-record','primary'),button('Редактировать','edit')),record.draft.note?el('p',{class:'muted',text:record.draft.note}):null));
+      el('div',{class:'actions'},button('Внести оплату','payment','primary'),button('Поделиться','share-record')),button('Редактировать расчёт','edit','text-button'),record.draft.note?el('p',{class:'muted',text:record.draft.note}):null));
 }
 export function updateCalculation(root,draft,showErrors=false,state=null){
   if(!draft)return;
@@ -92,10 +92,10 @@ export function updateCalculation(root,draft,showErrors=false,state=null){
 }
 export function historyView(state){
   const records=Object.values(state.records).sort((a,b)=>b.period.localeCompare(a.period));
-  const drafts=Object.values(state.drafts).filter(d=>!state.records[d.period]).sort((a,b)=>b.period.localeCompare(a.period));
-  return el('div',{class:'stack'},heading('История','Сохранённые месяцы и черновики'),
+  const drafts=Object.values(state.drafts).filter(d=>!state.records[d.period]&&isMeaningfulDraft(state,d)).sort((a,b)=>b.period.localeCompare(a.period));
+  return el('div',{class:'stack'},heading('История','Сохранённые месяцы и заполненные черновики'),
     button('Открыть новый месяц','new-month','primary'),records.length||drafts.length?null:el('div',{class:'card empty',text:'Пока нет расчётов'}),
-    ...records.map(r=>el('button',{class:'history-row card',type:'button',data:{action:'open-month',period:r.period}},el('span',{class:'grow'},el('strong',{text:periodLabel(r.period)}),el('small',{class:'muted',text:state.drafts[r.period]?'Есть несохранённые изменения':r.result.due?'Остаток '+money(r.result.due):r.result.overpayment?'Переплата '+money(r.result.overpayment):'Оплачено'})),el('strong',{text:money(r.result.accrued)}),icon('chevron-right'))),
+    ...records.map(r=>el('button',{class:'history-row card',type:'button',data:{action:'open-month',period:r.period}},el('span',{class:'grow'},el('strong',{text:periodLabel(r.period)}),el('small',{class:'muted',text:state.drafts[r.period]?'Есть несохранённые изменения':r.result.due?'Остаток '+money(r.result.due):r.result.overpayment?'Переплата '+money(r.result.overpayment):'Нет остатка'})),el('strong',{text:money(r.result.accrued)}),icon('chevron-right'))),
     ...drafts.map(d=>el('button',{class:'history-row card',type:'button',data:{action:'open-month',period:d.period}},el('span',{class:'grow'},el('strong',{text:periodLabel(d.period)}),el('small',{class:'muted',text:'Черновик'})),icon('chevron-right'))));
 }
 export function analyticsView(state){

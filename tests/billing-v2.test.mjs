@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculate, chargeForUsage, parseScaled, resolveTariff, newDraft, finalize, shiftPeriod, paymentText, money } from '../src/domain/billing.js';
-import { emptyState, selectMonth, changeTariff, saveMonth, editMonth, cancelEdit, validateState, readingConflicts, syncPreviousReadings, applyTariffs } from '../src/domain/state.js';
+import { emptyState, selectMonth, changeTariff, saveMonth, editMonth, cancelEdit, validateState, readingConflicts, syncPreviousReadings, applyTariffs, recordPayment, nextOpenPeriod, isMeaningfulDraft, discardMonthDraft } from '../src/domain/state.js';
 const example=()=>({period:'2026-10',meters:{electricity:{prev:'100',curr:'121',rate:'6,30'},hotWater:{prev:'10',curr:'16',rate:'110'},coldWater:{prev:'20',curr:'27',rate:'54,25'}},rent:'11500',extra:'0',credit:'0',paid:'0',note:''});
 test('integer kopecks and fractional readings',()=>{
  assert.equal(parseScaled('1 234,567',3),1234567);
@@ -70,4 +70,19 @@ test('applying missing tariffs does not erase manually entered values',()=>{
 });
 test('strict backup root and period bounds',()=>{
  assert.throws(()=>validateState({...emptyState(),records:[]}));assert.throws(()=>shiftPeriod('1900-01',-1));assert.throws(()=>shiftPeriod('9999-12',1));assert.equal(money(9007199254740991).slice(-5),',91 ₽');
+});
+
+test('partial payment never modifies tariffs or accrued charges',()=>{
+ const s=emptyState('2026-10');s.drafts['2026-10']=example();const old=saveMonth(s);
+ const updated=recordPayment(s,'2026-10','1000,01');
+ assert.equal(updated.result.paid,100001);assert.equal(updated.result.accrued,old.result.accrued);assert.equal(updated.result.due,1167204);assert.equal(updated.savedAt,old.savedAt);
+ assert.throws(()=>recordPayment(s,'2026-10','0'));assert.throws(()=>recordPayment(s,'2026-10','-1'));
+ recordPayment(s,'2026-10','12000');assert.equal(s.records['2026-10'].result.overpayment,32796);
+});
+test('new month skips saved current period and blank drafts are hidden',()=>{
+ const s=emptyState('2026-10');s.drafts['2026-10']=example();saveMonth(s,{rememberTariffs:true});
+ assert.equal(nextOpenPeriod(s,'2026-10'),'2026-11');
+ selectMonth(s,'2026-11');assert.equal(isMeaningfulDraft(s,s.drafts['2026-11']),false);
+ s.drafts['2026-11'].meters.hotWater.curr='20';assert.equal(isMeaningfulDraft(s,s.drafts['2026-11']),true);
+ discardMonthDraft(s,'2026-11');assert.equal(isMeaningfulDraft(s,s.drafts['2026-11']),false);
 });

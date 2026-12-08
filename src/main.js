@@ -1,5 +1,5 @@
-import {calculate,finalize,shiftPeriod,localPeriod,paymentText} from './domain/billing.js';
-import {selectMonth,getDraft,saveMonth,editMonth,cancelEdit,changeTariff,applyTariffs,validateState,readingConflicts,syncPreviousReadings,fillMissingDefaults} from './domain/state.js';
+import {calculate,finalize,shiftPeriod,localPeriod,paymentText,decimal,money} from './domain/billing.js';
+import {selectMonth,getDraft,saveMonth,editMonth,cancelEdit,changeTariff,applyTariffs,validateState,readingConflicts,syncPreviousReadings,fillMissingDefaults,recordPayment,nextOpenPeriod,discardMonthDraft} from './domain/state.js';
 import {Repository} from './data/repository.js';
 import {el,monthView,historyView,analyticsView,settingsView,updateCalculation} from './ui/view.js';
 import {download,copyText,paymentImage,shareFile} from './ui/share.js';
@@ -26,7 +26,7 @@ function persist(){
       if(blocked)return false;
       revision=await repo.save(snapshot,revision);state.revision=revision;return true;
     }catch(e){storageFailure(e);return false;}
-    finally{pending--;if(!blocked&&!pending)status.textContent='Сохранено на устройстве';}
+    finally{pending--;if(!blocked&&!pending&&!busy)status.textContent='Сохранено на устройстве';}
   });
   return queue;
 }
@@ -88,11 +88,28 @@ async function onAction(a,button){
   switch(a){
     case 'previous':openMonth(shiftPeriod(state.selected,-1));break;
     case 'next':openMonth(shiftPeriod(state.selected,1));break;
-    case 'new-month':openMonth(localPeriod());break;
+    case 'new-month':openMonth(nextOpenPeriod(state));break;
     case 'open-month':openMonth(button.dataset.period);break;
     case 'save':await saveCurrent();break;
     case 'confirm-save':await saveCurrent(true);break;
     case 'sync-previous':syncPreviousReadings(state);persist();render();break;
+    case 'payment':{
+      const rec=state.records[state.selected];if(!rec)throw new Error('Нет сохранённого расчёта');
+      const input=el('input',{id:'payment-value',type:'text',inputmode:'decimal',value:rec.result.due?decimal(rec.result.due,2):'',maxlength:'32',placeholder:'0,00'});
+      dialog.paymentPeriod=rec.period;
+      modal('Внести оплату',el('p',{text:'Остаток к оплате: '+money(rec.result.due)}),el('label',{class:'field'},el('span',{class:'field-label',text:'Сумма нового платежа, ₽'}),input),actionButton('Записать платёж','confirm-payment',true));
+      input.focus();break;
+    }
+    case 'confirm-payment':{
+      const input=document.querySelector('#payment-value'),next=structuredClone(state);
+      recordPayment(next,dialog.paymentPeriod,input.value);
+      if(await commitState(next)){closeModal();render();toast('Оплата учтена');}break;
+    }
+    case 'discard-draft':modal('Очистить черновик?',el('p',{text:'Введённые показания и суммы этого черновика будут удалены. Сохранённая история и тарифы не изменятся.'}),actionButton('Очистить','confirm-discard'));break;
+    case 'confirm-discard':{
+      const next=structuredClone(state);discardMonthDraft(next,state.selected);
+      if(await commitState(next)){showErrors=false;closeModal();render();toast('Черновик очищен');}break;
+    }
     case 'edit':editMonth(state);persist();render();break;
     case 'cancel':cancelEdit(state);persist();render();break;
     case 'apply-tariffs':modal('Применить тарифы?',el('p',{text:'Тарифы в открытом черновике будут заменены тарифами из настроек за этот месяц.'}),actionButton('Применить','confirm-tariffs',true));break;

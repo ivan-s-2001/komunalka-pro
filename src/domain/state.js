@@ -1,4 +1,4 @@
-import { METERS, isPeriod, newDraft, finalize, setTariff, localPeriod, shiftPeriod, parseScaled, resolveTariff } from './billing.js';
+import { METERS, isPeriod, newDraft, finalize, setTariff, localPeriod, shiftPeriod, parseScaled, resolveTariff, decimal, calculate } from './billing.js';
 export const SCHEMA_VERSION=1;
 export function emptyState(period=localPeriod()) {
   return {version:SCHEMA_VERSION,revision:0,selected:period,tariffs:Object.fromEntries([...METERS.map(m=>m.id),'rent'].map(id=>[id,[]])),records:{},drafts:{}};
@@ -23,7 +23,8 @@ export function validateState(input) {
     if(!isPeriod(p)||r?.period!==p)throw new Error('Некорректная история');
     const d=checkDraft(r.draft,p);
     if(r.source==='manual'){
-      s.records[p]=finalize(d,String(r.savedAt||'')); 
+      s.records[p]=finalize(d,String(r.savedAt||''));
+      if(typeof r.updatedAt==='string')s.records[p].updatedAt=r.updatedAt; 
     }else throw new Error('Неизвестный тип записи');
   }
   return s;
@@ -69,6 +70,7 @@ export function saveMonth(state,{rememberTariffs=false,allowDiscontinuity=false}
   if(!allowDiscontinuity&&readingConflicts(state,draft).length)throw new Error('Показания соседних месяцев расходятся');
   const previous=state.records[draft.period];
   if(previous)record.savedAt=previous.savedAt;
+  record.updatedAt=new Date().toISOString();
   if(rememberTariffs){
     changeTariff(state,'rent',draft.period,draft.rent);
     for(const meter of METERS)changeTariff(state,meter.id,draft.period,draft.meters[meter.id].rate);
@@ -102,4 +104,36 @@ export function applyTariffs(state){
   const rent=resolveTariff(state.tariffs.rent,d.period);
   if(rent!=='')d.rent=rent;
   for(const m of METERS){const rate=resolveTariff(state.tariffs[m.id],d.period);if(rate!=='')d.meters[m.id].rate=rate;}
+}
+
+export function recordPayment(state,period,value){
+  const record=state.records[period];
+  if(!record||state.drafts[period])throw new Error('Сначала завершите редактирование месяца');
+  const added=parseScaled(value,2);
+  if(added<=0)throw new Error('Введите сумму больше нуля');
+  const total=record.result.paid+added;
+  if(!Number.isSafeInteger(total))throw new Error('Слишком большая сумма');
+  const draft=structuredClone(record.draft);draft.paid=decimal(total,2);
+  const updated=finalize(draft,record.savedAt);updated.updatedAt=new Date().toISOString();
+  state.records[period]=updated;return updated;
+}
+export function nextOpenPeriod(state,today=localPeriod()){
+  if(!state.records[today])return today;
+  let p=today;
+  while(state.records[p]){
+    if(p==='9999-12')throw new Error('Нет следующего периода');
+    p=shiftPeriod(p,1);
+  }
+  return p;
+}
+export function isMeaningfulDraft(state,draft){
+  if(state.records[draft.period])return true;
+  const fresh=newDraft(state,draft.period);
+  return Boolean(draft.note.trim())||['rent','extra','credit','paid'].some(k=>draft[k]!==fresh[k])||
+    METERS.some(m=>['prev','curr','rate'].some(k=>draft.meters[m.id][k]!==fresh.meters[m.id][k]));
+}
+export function discardMonthDraft(state,period){
+  if(!state.drafts[period])throw new Error('Черновик не найден');
+  delete state.drafts[period];
+  if(state.selected===period&&!state.records[period])state.drafts[period]=newDraft(state,period);
 }
