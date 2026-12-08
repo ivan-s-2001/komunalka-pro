@@ -9,7 +9,9 @@ export function shiftPeriod(period, delta) {
   if (!isPeriod(period) || !Number.isInteger(delta)) throw new Error('Некорректный период');
   const [year,month] = period.split('-').map(Number);
   const d = new Date(Date.UTC(year,month-1+delta,1));
-  return d.toISOString().slice(0,7);
+  const next=d.toISOString().slice(0,7);
+  if(!isPeriod(next))throw new Error('Период вне допустимого диапазона');
+  return next;
 }
 export function localPeriod(date = new Date()) {
   return String(date.getFullYear())+'-'+String(date.getMonth()+1).padStart(2,'0');
@@ -23,6 +25,7 @@ export function parseScaled(value, places) {
   if (!Number.isInteger(places) || places < 0 || places > 6) throw new Error('Некорректная точность');
   const s = String(value ?? '').trim().replace(/[\s\u00a0\u202f]/g,'').replace(',','.');
   if (!/^\d+(?:\.\d+)?$/.test(s)) throw new Error('Введите неотрицательное число');
+  if(s.length>40)throw new Error('Слишком большое число');
   const [whole,fraction=''] = s.split('.');
   if (fraction.length > places) throw new Error('Слишком много знаков после запятой');
   const n = BigInt(whole)*10n**BigInt(places)+BigInt(fraction.padEnd(places,'0')||'0');
@@ -36,7 +39,9 @@ export function decimal(value, places) {
   return sign+String(Math.floor(abs/scale))+(fraction?','+fraction:'');
 }
 export function money(value) {
-  return new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB'}).format(value/100);
+  if(!Number.isSafeInteger(value))throw new Error('Некорректная денежная сумма');
+  const abs=Math.abs(value);
+  return (value<0?'−':'')+new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0}).format(Math.floor(abs/100))+','+String(abs%100).padStart(2,'0')+' ₽';
 }
 export function quantity(value) { return decimal(value,3); }
 export function chargeForUsage(usage, rate) {
@@ -88,7 +93,7 @@ export function setTariff(entries,period,value,places) {
 export function newDraft(state,period) {
   if(!isPeriod(period))throw new Error('Некорректный период');
   const prior=Object.values(state.records).filter(x=>x.period<period).sort((a,b)=>a.period.localeCompare(b.period)).at(-1);
-  const adjacent=prior?.period===shiftPeriod(period,-1);
+  const adjacent=period!=='1900-01'&&prior?.period===shiftPeriod(period,-1);
   return {period,meters:Object.fromEntries(METERS.map(m=>{
     const row=adjacent?prior.draft?.meters?.[m.id]:null;
     return [m.id,{prev:row?.curr??'',curr:'',rate:resolveTariff(state.tariffs[m.id],period)}];

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculate, chargeForUsage, parseScaled, resolveTariff, newDraft, finalize, shiftPeriod, paymentText } from '../src/domain/billing.js';
-import { emptyState, selectMonth, changeTariff, saveMonth, editMonth, cancelEdit, validateState } from '../src/domain/state.js';
+import { calculate, chargeForUsage, parseScaled, resolveTariff, newDraft, finalize, shiftPeriod, paymentText, money } from '../src/domain/billing.js';
+import { emptyState, selectMonth, changeTariff, saveMonth, editMonth, cancelEdit, validateState, readingConflicts, syncPreviousReadings, applyTariffs } from '../src/domain/state.js';
 const example=()=>({period:'2026-10',meters:{electricity:{prev:'100',curr:'121',rate:'6,30'},hotWater:{prev:'10',curr:'16',rate:'110'},coldWater:{prev:'20',curr:'27',rate:'54,25'}},rent:'11500',extra:'0',credit:'0',paid:'0',note:''});
 test('integer kopecks and fractional readings',()=>{
  assert.equal(parseScaled('1 234,567',3),1234567);
@@ -50,4 +50,24 @@ test('remember rates only by explicit selection',()=>{
  const s=emptyState('2026-10');s.drafts['2026-10']=example();saveMonth(s,{rememberTariffs:true});
  assert.equal(newDraft(s,'2026-11').meters.hotWater.rate,'110');
  assert.equal(newDraft(s,'2026-11').rent,'11500');
+});
+
+test('precreated next draft is refreshed after previous month is saved',()=>{
+ const s=emptyState('2026-11');selectMonth(s,'2026-11');selectMonth(s,'2026-10');s.drafts['2026-10']=example();saveMonth(s,{rememberTariffs:true});
+ selectMonth(s,'2026-11');assert.equal(s.drafts['2026-11'].meters.hotWater.prev,'16');assert.equal(s.drafts['2026-11'].meters.hotWater.rate,'110');
+});
+test('editing old month cannot silently change adjacent saved records',()=>{
+ const s=emptyState('2026-10');s.drafts['2026-10']=example();saveMonth(s,{rememberTariffs:true});
+ selectMonth(s,'2026-11');const d=s.drafts['2026-11'];for(const m of Object.values(d.meters))m.curr=m.prev;saveMonth(s);
+ selectMonth(s,'2026-10');editMonth(s);s.drafts['2026-10'].meters.hotWater.curr='17';assert.equal(readingConflicts(s,s.drafts['2026-10']).length,1);assert.throws(()=>saveMonth(s));saveMonth(s,{allowDiscontinuity:true});assert.equal(s.records['2026-11'].draft.meters.hotWater.prev,'16');
+});
+test('explicit synchronization preserves current readings',()=>{
+ const s=emptyState('2026-10');s.drafts['2026-10']=example();saveMonth(s,{rememberTariffs:true});selectMonth(s,'2026-11');
+ const d=s.drafts['2026-11'];d.meters.hotWater.prev='15';d.meters.hotWater.curr='20';syncPreviousReadings(s);assert.equal(d.meters.hotWater.prev,'16');assert.equal(d.meters.hotWater.curr,'20');
+});
+test('applying missing tariffs does not erase manually entered values',()=>{
+ const s=emptyState('2026-10');s.drafts['2026-10']=example();applyTariffs(s);assert.equal(s.drafts['2026-10'].rent,'11500');
+});
+test('strict backup root and period bounds',()=>{
+ assert.throws(()=>validateState({...emptyState(),records:[]}));assert.throws(()=>shiftPeriod('1900-01',-1));assert.throws(()=>shiftPeriod('9999-12',1));assert.equal(money(9007199254740991).slice(-5),',91 ₽');
 });
