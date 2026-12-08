@@ -129,8 +129,9 @@ export function nextOpenPeriod(state,today=localPeriod()){
 export function isMeaningfulDraft(state,draft){
   if(state.records[draft.period])return true;
   const fresh=newDraft(state,draft.period);
-  return Boolean(draft.note.trim())||['rent','extra','credit','paid'].some(k=>draft[k]!==fresh[k])||
-    METERS.some(m=>['prev','curr','rate'].some(k=>draft.meters[m.id][k]!==fresh.meters[m.id][k]));
+  const differs=(value,defaultValue)=>value.trim()!==''&&value!==defaultValue;
+  return Boolean(draft.note.trim())||['rent','extra','credit','paid'].some(k=>differs(draft[k],fresh[k]))||
+    METERS.some(m=>['prev','curr','rate'].some(k=>differs(draft.meters[m.id][k],fresh.meters[m.id][k])));
 }
 export function discardMonthDraft(state,period){
   if(!state.drafts[period])throw new Error('Черновик не найден');

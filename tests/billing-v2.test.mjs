@@ -86,3 +86,7 @@ test('new month skips saved current period and blank drafts are hidden',()=>{
  s.drafts['2026-11'].meters.hotWater.curr='20';assert.equal(isMeaningfulDraft(s,s.drafts['2026-11']),true);
  discardMonthDraft(s,'2026-11');assert.equal(isMeaningfulDraft(s,s.drafts['2026-11']),false);
 });
+
+test('an untouched empty draft does not appear when tariffs are added later',()=>{
+ const s=emptyState('2026-12');selectMonth(s,'2026-12');changeTariff(s,'rent','2026-10','11500');changeTariff(s,'hotWater','2026-10','110');assert.equal(isMeaningfulDraft(s,s.drafts['2026-12']),false);
+});
