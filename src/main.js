@@ -1,7 +1,6 @@
 import {calculate,finalize,shiftPeriod,localPeriod,paymentText} from './domain/billing.js';
 import {selectMonth,getDraft,saveMonth,editMonth,cancelEdit,changeTariff,applyTariffs,validateState} from './domain/state.js';
 import {Repository} from './data/repository.js';
-import {importWorkbook} from './data/spreadsheet.js';
 import {el,monthView,historyView,analyticsView,settingsView,updateCalculation} from './ui/view.js';
 import {download,copyText,paymentImage,shareFile} from './ui/share.js';
 const root=document.querySelector('#view'),status=document.querySelector('#save-status'),notice=document.querySelector('#notice'),nav=document.querySelector('nav');
@@ -77,20 +76,6 @@ async function onAction(a,button){
       dialog.pendingState=next;modal('Восстановление',el('p',{text:'В резервной копии месяцев: '+Object.keys(next.records).length+'. Текущие данные будут заменены. Сначала сохраните резервную копию.'}),actionButton('Скачать текущую копию','backup'),actionButton('Заменить данные','confirm-restore',true));
     });break;
     case 'confirm-restore':await replaceState(dialog.pendingState);closeModal();break;
-    case 'import-xlsx':{
-      const period=document.querySelector('#import-period').value;
-      filePicker('.xlsx',async file=>{
-        const imported=await importWorkbook(file,period);dialog.pendingImport=imported;
-        const clashes=Object.keys(imported.records).filter(p=>state.records[p]||state.drafts[p]);
-        modal('Предпросмотр импорта',el('p',{text:'Месяцев: '+Object.keys(imported.records).length+'. Пропущено совпадений: '+clashes.length+'.'}),el('p',{text:'Фактическая оплата и неизвестные тарифы не будут придуманы.'}),imported.warnings.length?el('details',{},el('summary',{text:'Расхождения: '+imported.warnings.length}),el('ul',{},...imported.warnings.map(w=>el('li',{text:w})))):null,actionButton('Импортировать отсутствующие','confirm-import',true));
-      });break;
-    }
-    case 'confirm-import':{
-      const imported=dialog.pendingImport;
-      const next=structuredClone(state);
-      for(const [p,r] of Object.entries(imported.records))if(!next.records[p]&&!next.drafts[p])next.records[p]=r;
-      validateState(next);state=next;closeModal();const ok=await persist();openTab('history');if(ok)toast('История импортирована');break;
-    }
   }
 }
 document.addEventListener('click',e=>{

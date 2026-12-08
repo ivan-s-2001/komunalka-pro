@@ -102,7 +102,6 @@ export function finalize(draft,now=new Date().toISOString()) {
 }
 export function paymentText(record) {
   const {result:r,period}=record;
-  if(record.source==='spreadsheet')return [periodLabel(period),'Электричество: '+money(r.electricity),'Вода: '+money(r.water),'Начислено: '+money(r.accrued),'Сумма по таблице: '+money(r.reportedDue),'Исторические данные, факт оплаты не подтверждён'].join('\n');
   return [periodLabel(period),...METERS.map(m=>{
     const x=r.lines.find(l=>l.id===m.id);
     return m.name+': '+quantity(x.prev)+' → '+quantity(x.curr)+' '+m.unit+'\nРасход '+quantity(x.usage)+' '+m.unit+' × '+decimal(x.rate,4)+' ₽ = '+money(x.amount);

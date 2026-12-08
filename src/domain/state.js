@@ -1,4 +1,4 @@
-import { METERS, isPeriod, newDraft, finalize, calculate, parseScaled, setTariff, localPeriod, shiftPeriod } from './billing.js';
+import { METERS, isPeriod, newDraft, finalize, setTariff, localPeriod } from './billing.js';
 export const SCHEMA_VERSION=1;
 export function emptyState(period=localPeriod()) {
   return {version:SCHEMA_VERSION,revision:0,selected:period,tariffs:Object.fromEntries([...METERS.map(m=>m.id),'rent'].map(id=>[id,[]])),records:{},drafts:{}};
@@ -20,12 +20,7 @@ export function validateState(input) {
   for(const [p,r] of Object.entries(input.records||{})){
     if(!isPeriod(p)||r?.period!==p)throw new Error('Некорректная история');
     const d=checkDraft(r.draft,p);
-    if(r.source==='spreadsheet'){
-      const fields=['electricity','water','accrued','reportedDue','credit'];
-      if(fields.some(k=>!Number.isSafeInteger(r.result?.[k])||r.result[k]<0))throw new Error('Некорректный импортированный месяц');
-      for(const m of METERS){parseScaled(d.meters[m.id].prev,3);parseScaled(d.meters[m.id].curr,3);}
-      s.records[p]={period:p,draft:d,result:Object.fromEntries(fields.map(k=>[k,r.result[k]])),source:'spreadsheet',savedAt:String(r.savedAt||'')};
-    }else if(r.source==='manual'){
+    if(r.source==='manual'){
       s.records[p]=finalize(d,String(r.savedAt||'')); 
     }else throw new Error('Неизвестный тип записи');
   }
@@ -49,7 +44,7 @@ export function saveMonth(state,{rememberTariffs=false}={}){
 }
 export function editMonth(state){
   const record=state.records[state.selected];
-  if(!record||record.source!=='manual')throw new Error('Импортированные начисления сохраняются как исходный архив');
+  if(!record||record.source!=='manual')throw new Error('Нет сохранённого расчёта для редактирования');
   state.drafts[state.selected]=structuredClone(record.draft);
 }
 export function cancelEdit(state){if(state.records[state.selected])delete state.drafts[state.selected];}

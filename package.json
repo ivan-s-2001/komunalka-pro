@@ -6,7 +6,7 @@
  "scripts":{
    "build":"node scripts/build.mjs",
    "build:android":"node scripts/build.mjs --android",
-   "test":"node --test tests/billing-v2.test.mjs tests/spreadsheet-v2.test.mjs",
+   "test":"node --test tests/billing-v2.test.mjs",
    "test:legacy":"node --test tests/logic.test.mjs"
  },
  "devDependencies":{"esbuild":"^0.25.8"}

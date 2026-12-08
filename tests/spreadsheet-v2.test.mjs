@@ -1,4 +1,0 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {recordsFromCells} from '../src/data/spreadsheet.js';
-function sheet(){const cells=new Map([['A1','месяц'],['A2','электричество'],['A3','вода горячая'],['A4','вода холодная'],['B1','октябрь'],['C1','ноябрь']]);for(const [col,vals] of [['B',['100','10','20','10','2','3','50','200','10250','100','10150']],['C',['120','13','25','20','3','5','100','400','10500','0','9999']]])vals.forEach((v,i)=>cells.set(col+(i+2),v));return cells;}
-test('preserves imported amounts and flags mismatched balance',()=>{const r=recordsFromCells(sheet(),'2026-11');assert.equal(r.records['2026-11'].result.reportedDue,999900);assert.equal(r.records['2026-11'].draft.meters.electricity.prev,'100');assert.equal(r.warnings.length,1);});
-test('rejects period mismatch',()=>assert.throws(()=>recordsFromCells(sheet(),'2026-10')));
