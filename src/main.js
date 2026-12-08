@@ -7,7 +7,7 @@ const root=document.querySelector('#view'),status=document.querySelector('#save-
 const dialog=document.querySelector('#dialog'),dialogBody=document.querySelector('#dialog-content'),dialogTitle=document.querySelector('#dialog-title');
 let state,repo,tab='month',revision=0,queue=Promise.resolve(),blocked=false,showErrors=false,noticeTimer,pending=0,busy=false;
 const views={month:monthView,history:historyView,analytics:analyticsView,settings:settingsView};
-function toast(message,error=false){notice.textContent=message;notice.classList.toggle('error',error);notice.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice.hidden=true,4500);}
+function toast(message,error=false){if(dialog.open){const feedback=dialog.querySelector('[data-dialog-feedback]');if(feedback){feedback.textContent=message;feedback.classList.toggle('error',error);return;}}notice.textContent=message;notice.classList.toggle('error',error);notice.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice.hidden=true,4500);}
 function storageFailure(e){
   blocked=true;status.textContent='Ошибка сохранения';
   toast(e.message+' Скачайте резервную копию перед выходом.',true);
@@ -16,7 +16,7 @@ function storageFailure(e){
 function lockFields(){
   root.querySelectorAll('input,textarea,select').forEach(x=>x.disabled=blocked||busy);
   nav.inert=busy;root.inert=busy;
-  dialog.querySelectorAll('button').forEach(x=>x.disabled=busy);
+  dialog.querySelectorAll('button,input,select').forEach(x=>x.disabled=busy);
 }
 function persist(){
   if(blocked)return Promise.resolve(false);
@@ -49,7 +49,7 @@ function render(){
 }
 function openTab(next){if(!views[next])return;tab=next;showErrors=false;render();window.scrollTo(0,0);}
 function openMonth(period){if(busy)return;if(blocked)throw new Error('Сохранение заблокировано');selectMonth(state,period);persist();openTab('month');}
-function modal(title,...body){dialogTitle.textContent=title;dialogBody.replaceChildren(...body);if(!dialog.open)dialog.showModal();}
+function modal(title,...body){dialogTitle.textContent=title;dialogBody.replaceChildren(...body,el('p',{class:'dialog-feedback muted',data:{dialogFeedback:''},role:'status'}));if(!dialog.open)dialog.showModal();}
 function closeModal(){if(dialog.open)dialog.close();}
 function actionButton(label,action,primary=false){return el('button',{type:'button',class:'button '+(primary?'button--primary':'button--secondary'),data:{action}},label);}
 function showShare(record){
@@ -94,7 +94,7 @@ async function onAction(a,button){
       const input=document.querySelector('#period-value');input.value=shiftPeriod(input.value,a==='period-back'?-1:1);break;
     }
     case 'confirm-period':{
-      const period=document.querySelector('#period-value').value;openMonth(period);closeModal();break;
+      const period=document.querySelector('#period-value').value;if(tab==='settings'){selectMonth(state,period);persist();render();}else openMonth(period);closeModal();break;
     }
     case 'previous':openMonth(shiftPeriod(state.selected,-1));break;
     case 'next':openMonth(shiftPeriod(state.selected,1));break;
@@ -110,7 +110,7 @@ async function onAction(a,button){
       const input=el('input',{id:'payment-value',class:'field__input',type:'text',inputmode:'decimal',value:rec.result.due?decimal(rec.result.due,2):'',maxlength:'32',placeholder:'0,00'});
       dialog.paymentPeriod=rec.period;
       modal('Внести оплату',el('p',{text:'Остаток к оплате: '+money(rec.result.due)}),el('label',{class:'field'},el('span',{class:'field__label',text:'Сумма нового платежа, ₽'}),input),actionButton('Записать платёж','confirm-payment',true));
-      input.focus();break;
+      input.focus();input.select();break;
     }
     case 'confirm-payment':{
       const input=document.querySelector('#payment-value'),next=structuredClone(state);
@@ -177,6 +177,11 @@ root.addEventListener('submit',e=>{
   catch(err){toast(err.message,true);}
 });
 document.querySelector('#dialog-close').addEventListener('click',()=>{if(!busy)closeModal();});
+dialog.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.isComposing||e.target.tagName!=='INPUT')return;
+  const action=e.target.id==='payment-value'?'confirm-payment':e.target.id==='period-value'?'confirm-period':null;
+  if(action){e.preventDefault();onAction(action,e.target).catch(err=>toast(err.message,true));}
+});
 dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
 dialog.addEventListener('click',e=>{if(e.target===dialog&&!busy)closeModal();});
 globalThis.onNativeBack=async()=>{

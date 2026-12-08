@@ -22,6 +22,15 @@ jobs:
       - run: npm run build
       - name: Check JavaScript modules
         run: find src -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Install browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Test mobile UX in Chromium
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory dist > /tmp/kvartplata-http.log 2>&1 &
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          node tests/ux-smoke.mjs
   build:
     needs: verify
     runs-on: ubuntu-24.04

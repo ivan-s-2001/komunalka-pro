@@ -17,7 +17,7 @@ const button=(text,action,style='secondary',data={})=>el('button',{type:'button'
 const heading=(text,sub)=>el('header',{class:'section-head'},el('h2',{text}),sub?el('p',{class:'muted',text:sub}):null);
 const amount=(label,n)=>el('div',{class:'amount-row'},el('span',{text:label}),el('strong',{text:money(n)}));
 function field(label,key,value,{kind='decimal',readOnly=false}={}){
-  const input=el('input',{type:kind==='month'?'month':'text',inputmode:kind==='decimal'?'decimal':'text',value,class:'field__input',autocomplete:'off',maxlength:kind==='text'?500:32,data:{field:key},...(readOnly?{readonly:''}:{})});
+  const input=el('input',{type:kind==='month'?'month':'text',inputmode:kind==='decimal'?'decimal':'text',value,class:'field__input',autocomplete:'off',maxlength:kind==='text'?500:32,data:{field:key},...(key.endsWith('.curr')?{enterkeyhint:key.startsWith('coldWater')?'done':'next'}:{}),...(readOnly?{readonly:''}:{})});
   return el('label',{class:'field'},el('span',{class:'field__label',text:label}),input,el('small',{class:'field-error',data:{error:key}}));
 }
 function serviceHeader(m,amount,subtitle){
@@ -37,7 +37,7 @@ function meterCard(m,d){
       el('div',{class:'previous-reading'},el('span',{class:'field__label',text:'Предыдущее'}),el('strong',{data:{previous:m.id},text:row.prev||'—'}),el('small',{class:'muted',text:m.unit})),
       field('Текущее, '+m.unit,m.id+'.curr',row.curr)),
     el('div',{class:'usage-row'},el('span',{text:'Расход'}),el('strong',{data:{usage:m.id},text:'—'})),
-    expandable('Показания и тариф',null,el('div',{class:'fields-grid two-columns'},field('Предыдущее',m.id+'.prev',row.prev),field('Тариф, ₽/'+m.unit,m.id+'.rate',row.rate)),{open:needsSetup,className:'meter-disclosure'}));
+    expandable('Изменить предыдущие показания и тариф',null,el('div',{class:'fields-grid two-columns'},field('Предыдущее',m.id+'.prev',row.prev),field('Тариф, ₽/'+m.unit,m.id+'.rate',row.rate)),{open:needsSetup,className:'meter-disclosure'}));
 }
 function periodNav(period){
   return el('div',{class:'period-row'},el('button',{type:'button',class:'period-picker',data:{action:'choose-period'},'aria-haspopup':'dialog'},
@@ -161,6 +161,7 @@ export function settingsView(state){
   const items=[...METERS,{id:'rent',name:'Аренда',unit:'месяц',icon:'house'}];
   return el('div',{class:'stack'},sectionTitle('Настройки','Управление приложением'),
     heading('Тарифы и аренда','Действующие значения для '+periodLabel(state.selected)),
+    button('Выбрать расчётный период','choose-period'),
     ...items.map(m=>{
       const rate=resolveTariff(state.tariffs[m.id],state.selected);
       return el('article',{class:'service-card tariff-card'},serviceHeader(m,rate===''?'—':rate+' ₽',rate===''?'Не настроено':'За '+m.unit),
