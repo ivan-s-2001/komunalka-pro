@@ -22,6 +22,8 @@ export async function paymentImage(record){
 export async function shareFile(blob,name){
   if(globalThis.kvartplataNative)return globalThis.kvartplataNative.share(blob,name);
   const file=new File([blob],name,{type:blob.type});
-  if(navigator.share&&navigator.canShare?.({files:[file]}))return navigator.share({files:[file],title:'Квартплата'});
-  download(blob,name);
+  if(navigator.share&&navigator.canShare?.({files:[file]})){
+    try{return await navigator.share({files:[file],title:'Квартплата'});}catch(e){if(e.name==='AbortError')throw e;}
+  }
+  return download(blob,name);
 }
