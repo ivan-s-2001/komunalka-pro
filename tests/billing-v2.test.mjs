@@ -45,3 +45,9 @@ test('backup validation recalculates manual totals, retains snapshots',()=>{
 test('no tariff or personal defaults embedded',()=>{
  const s=emptyState('2026-12');selectMonth(s,s.selected);assert.equal(calculate(s.drafts[s.selected]).ok,false);
 });
+
+test('remember rates only by explicit selection',()=>{
+ const s=emptyState('2026-10');s.drafts['2026-10']=example();saveMonth(s,{rememberTariffs:true});
+ assert.equal(newDraft(s,'2026-11').meters.hotWater.rate,'110');
+ assert.equal(newDraft(s,'2026-11').rent,'11500');
+});

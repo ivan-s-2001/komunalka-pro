@@ -1,5 +1,6 @@
 import { paymentText, periodLabel } from '../domain/billing.js';
-export function download(blob,name){
+export async function download(blob,name){
+  if(globalThis.kvartplataNative)return globalThis.kvartplataNative.share(blob,name);
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 export async function copyText(text){
@@ -19,6 +20,7 @@ export async function paymentImage(record){
   return new Promise((resolve,reject)=>c.toBlob(blob=>blob?resolve(blob):reject(new Error('Не удалось создать PNG')),'image/png'));
 }
 export async function shareFile(blob,name){
+  if(globalThis.kvartplataNative)return globalThis.kvartplataNative.share(blob,name);
   const file=new File([blob],name,{type:blob.type});
   if(navigator.share&&navigator.canShare?.({files:[file]}))return navigator.share({files:[file],title:'Квартплата'});
   download(blob,name);

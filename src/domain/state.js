@@ -38,9 +38,13 @@ export function selectMonth(state,period) {
   return state;
 }
 export function getDraft(state){return state.drafts[state.selected]||null;}
-export function saveMonth(state){
+export function saveMonth(state,{rememberTariffs=false}={}){
   const draft=getDraft(state);if(!draft)throw new Error('Нет черновика');
   const record=finalize(draft);
+  if(rememberTariffs){
+    changeTariff(state,'rent',draft.period,draft.rent);
+    for(const meter of METERS)changeTariff(state,meter.id,draft.period,draft.meters[meter.id].rate);
+  }
   state.records[draft.period]=record;delete state.drafts[draft.period];return record;
 }
 export function editMonth(state){

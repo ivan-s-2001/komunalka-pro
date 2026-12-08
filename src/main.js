@@ -24,7 +24,7 @@ function render(){
   if(tab==='month')updateCalculation(root,getDraft(state),showErrors);
 }
 function openTab(next){if(!views[next])return;tab=next;showErrors=false;render();window.scrollTo(0,0);}
-function openMonth(period){selectMonth(state,period);persist();openTab('month');}
+function openMonth(period){if(blocked)throw new Error('Сохранение заблокировано');selectMonth(state,period);persist();openTab('month');}
 function modal(title,...body){dialogTitle.textContent=title;dialogBody.replaceChildren(...body);if(!dialog.open)dialog.showModal();}
 function closeModal(){if(dialog.open)dialog.close();}
 function actionButton(label,action,primary=false){return el('button',{type:'button',class:'button '+(primary?'primary':'secondary'),data:{action}},label);}
@@ -54,7 +54,7 @@ async function onAction(a,button){
     case 'save':{
       const r=updateCalculation(root,getDraft(state),true);showErrors=true;
       if(!r?.ok){root.querySelector('[aria-invalid="true"]')?.focus();throw new Error('Проверьте значения');}
-      saveMonth(state);showErrors=false;const ok=await persist();render();if(ok)toast('Месяц сохранён');break;
+      saveMonth(state,{rememberTariffs:document.querySelector('#remember-tariffs')?.checked===true});showErrors=false;const ok=await persist();render();if(ok)toast('Месяц сохранён');break;
     }
     case 'edit':editMonth(state);persist();render();break;
     case 'cancel':cancelEdit(state);persist();render();break;
@@ -68,9 +68,9 @@ async function onAction(a,button){
     case 'copy-share':await copyText(paymentText(dialog.record));toast('Текст скопирован');break;
     case 'png-share':case 'download-png':{
       const rec=dialog.record,blob=await paymentImage(rec),name='kvartplata-'+rec.period+'.png';
-      if(a==='download-png')download(blob,name);else await shareFile(blob,name);break;
+      if(a==='download-png')await download(blob,name);else await shareFile(blob,name);break;
     }
-    case 'backup':download(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),'kvartplata-backup.json');break;
+    case 'backup':await download(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),'kvartplata-backup.json');break;
     case 'restore':filePicker('.json,application/json',async file=>{
       if(file.size>15*1024*1024)throw new Error('Слишком большой файл');
       const next=validateState(JSON.parse(await file.text()));
@@ -116,6 +116,7 @@ root.addEventListener('submit',e=>{
 });
 document.querySelector('#dialog-close').addEventListener('click',closeModal);
 dialog.addEventListener('click',e=>{if(e.target===dialog)closeModal();});
+globalThis.onNativeBack=()=>{if(dialog.open){closeModal();return true;}if(state&&tab!=='month'){openTab('month');return true;}return false;};
 async function initialize(){
   try{repo=await Repository.open();state=await repo.load();revision=state.revision;selectMonth(state,state.selected);render();await persist();}
   catch(e){root.replaceChildren(el('div',{class:'card stack'},el('h2',{text:'Не удалось открыть хранилище'}),el('p',{text:e.message})));status.textContent='Хранилище недоступно';}

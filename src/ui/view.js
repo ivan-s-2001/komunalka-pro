@@ -47,6 +47,7 @@ export function monthView(state){
       METERS.map(m=>meterCard(m,d)),
       el('section',{class:'card stack'},heading('Начисления и оплата'),field('Аренда, ₽','rent',d.rent),field('Дополнительные начисления, ₽','extra',d.extra),field('Зачёт / скидка, ₽','credit',d.credit),field('Уже оплачено, ₽','paid',d.paid),field('Комментарий','note',d.note,{kind:'text'})),
       el('section',{class:'card stack'},heading('Итого'),el('div',{data:{summary:'breakdown'}}),
+        el('label',{class:'remember'},el('input',{type:'checkbox',id:'remember-tariffs',...(!record?{checked:''}:{})}),'Запомнить эти тарифы для следующих месяцев'),
         el('div',{class:'actions'},button('Сохранить месяц','save','primary'),button('Поделиться','share-draft')),record?button('Отменить редактирование','cancel'):null,
         button('Применить тарифы из настроек','apply-tariffs','text-button')));
   }
