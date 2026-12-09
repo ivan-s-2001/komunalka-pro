@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:intl/intl.dart';
 import 'cashew/compat.dart';
+import 'cashew/openBottomSheet.dart';
+import 'cashew/popupFramework.dart';
 import 'cashew/textWidgets.dart';
 import 'cashew/tappable.dart';
 import 'cashew/button.dart';
@@ -146,18 +148,10 @@ class CashewNav extends StatelessWidget{
    NavigationDestination(icon:Icon(Symbols.history_rounded),label:'История'),
    NavigationDestination(icon:Icon(Symbols.bar_chart_rounded),label:'Статистика')]);
 }
-Future<T?> cashewSheet<T>(BuildContext context,String title,Widget Function(BuildContext) body,{String? subtitle}){
- final bg=dynamicPastel(context,Theme.of(context).colorScheme.secondaryContainer,amountDark:.3,amountLight:.6);
- return showModalBottomSheet<T>(context:context,isScrollControlled:true,useSafeArea:true,showDragHandle:true,
-   backgroundColor:bg,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(20))),
-   sheetAnimationStyle:const AnimationStyle(duration:Duration(milliseconds:300),reverseDuration:Duration(milliseconds:300)),
-   builder:(ctx)=>Padding(padding:EdgeInsets.only(bottom:MediaQuery.viewInsetsOf(ctx).bottom),
-    child:SafeArea(top:false,child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.88),
-     child:SingleChildScrollView(padding:const EdgeInsetsDirectional.fromSTEB(18,0,18,18),
-      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
-       Row(children:[Expanded(child:TextFont(text:title,fontSize:title.length>16?23:29,fontWeight:FontWeight.bold,maxLines:2)),
-        IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Symbols.close_rounded),tooltip:'Закрыть')]),
-       if(subtitle!=null)Caption(subtitle),const SizedBox(height:14),body(ctx)]))))));
+Future<T?> cashewSheet<T>(BuildContext context,String title,Widget Function(BuildContext) body,{String? subtitle}) async {
+ return await openBottomSheet(context, Builder(builder:(sheetContext)=>PopupFramework(
+  title:title,subtitle:subtitle,showCloseButton:true,
+  child:body(sheetContext)))) as T?;
 }
 class NumericField extends StatelessWidget{
  const NumericField({super.key,required this.label,required this.value,required this.onChanged,this.error});

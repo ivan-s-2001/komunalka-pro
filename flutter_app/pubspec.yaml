@@ -7,6 +7,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  sliding_sheet:
+    path: packages/sliding_sheet
   animations: ^2.0.11
   auto_size_text: ^3.0.0
   material_symbols_icons: 4.2768.0

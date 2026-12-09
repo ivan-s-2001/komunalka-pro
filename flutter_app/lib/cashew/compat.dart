@@ -50,3 +50,7 @@ Color getColor(BuildContext context, String name) {
     default: throw ArgumentError('Unknown Cashew color: $name');
   }
 }
+
+// Layout adapter for the three-section utility shell.
+double getWidthNavigationSidebar(BuildContext context) => MediaQuery.sizeOf(context).width >= 850 ? 80 : 0;
+bool enableDoubleColumn(BuildContext context) => MediaQuery.sizeOf(context).width >= 1000;
