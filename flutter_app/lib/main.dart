@@ -22,6 +22,7 @@ import 'statistics.dart';
 import 'history.dart';
 import 'onboarding.dart';
 import 'settings.dart';
+import 'cashew/globalSnackbar.dart';
 
 const storageKey='komunalka_flutter_ledger_v3';
 Future<void> main() async {
@@ -46,10 +47,11 @@ class _KomunalkaState extends State<Komunalka>{
  Future<void> writes=Future<void>.value();
  late Calculation calc=ledger.open(period);
  final messenger=GlobalKey<ScaffoldMessengerState>();
+ final snackbar=GlobalKey<GlobalSnackbarState>();
  final navigator=GlobalKey<NavigatorState>();
  BuildContext get routeContext=>navigator.currentState!.overlay!.context;
  bool get editable=>period==duePeriod()||unlocked;
- void message(String text)=>messenger.currentState?.showSnackBar(SnackBar(content:TextFont(text:text,fontSize:15,textColor:Theme.of(routeContext).colorScheme.onInverseSurface)));
+ void message(String text)=>snackbar.currentState?.post(SnackbarMessage(title:text,icon:Symbols.info_rounded));
  void save(){
   final snapshot=ledger.encode();
   writes=writes.then((_)async{
@@ -69,6 +71,7 @@ class _KomunalkaState extends State<Komunalka>{
   final seed=Color(ledger.accent);
   return MaterialApp(debugShowCheckedModeBanner:false,title:'Квартплата',
    navigatorKey:navigator,scaffoldMessengerKey:messenger,
+   builder:(ctx,child)=>Stack(children:[if(child!=null)child,Positioned(top:0,left:0,right:0,child:Material(type:MaterialType.transparency,child:GlobalSnackbar(key:snackbar)))]),
    theme:cashewTheme(seed,Brightness.light),darkTheme:cashewTheme(seed,Brightness.dark),
    themeMode:ledger.theme=='dark'?ThemeMode.dark:ledger.theme=='light'?ThemeMode.light:ThemeMode.system,
    home:Builder(builder:(ctx){
@@ -219,7 +222,7 @@ class _KomunalkaState extends State<Komunalka>{
    TextButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:text));message('Расчёт скопирован');},
     icon:const Icon(Symbols.content_copy_rounded),label:const Text('Копировать текст'))]));
  }
- Widget history(BuildContext ctx)=>HistoryPage(ledger:ledger,selectedPeriod:period,onOpen:selectPeriod,actions:pageActions(ctx));
+ Widget history(BuildContext ctx)=>HistoryPage(ledger:ledger,selectedPeriod:period,onOpen:selectPeriod,actions:pageActions(ctx),onMessage:message);
  Widget statistics(BuildContext ctx)=>StatisticsPage(ledger:ledger,actions:pageActions(ctx),onPeriod:selectPeriod);
  Future<void> finishOnboarding(Ledger next)async{
   if(widget.prefs!=null&&!(await widget.prefs!.setString(storageKey,next.encode())))throw StateError('Не удалось сохранить данные');

@@ -57,8 +57,8 @@ String historyReport(Calculation c)=>[
 ].join('\n');
 
 class HistoryPage extends StatefulWidget{
- const HistoryPage({super.key,required this.ledger,required this.selectedPeriod,required this.onOpen,required this.actions});
- final Ledger ledger;final String selectedPeriod;final ValueChanged<String> onOpen;final List<Widget> actions;
+ const HistoryPage({super.key,required this.ledger,required this.selectedPeriod,required this.onOpen,required this.actions,this.onMessage});
+ final Ledger ledger;final String selectedPeriod;final ValueChanged<String> onOpen;final List<Widget> actions;final ValueChanged<String>? onMessage;
  @override State<HistoryPage> createState()=>_HistoryPageState();
 }
 class _HistoryPageState extends State<HistoryPage>{
@@ -107,7 +107,7 @@ class _HistoryPageState extends State<HistoryPage>{
   ]));
   if(!mounted)return;
   if(result=='open')widget.onOpen(c.period);
-  if(result=='copy'){await Clipboard.setData(ClipboardData(text:historyReport(c)));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Расчёт скопирован')));}
+  if(result=='copy'){await Clipboard.setData(ClipboardData(text:historyReport(c)));if(mounted){widget.onMessage?.call('Расчёт скопирован');}}
  }
  @override Widget build(BuildContext context){
   final any=widget.ledger.periods.values.any((c)=>c.hasInput);

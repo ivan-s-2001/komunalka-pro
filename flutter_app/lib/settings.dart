@@ -13,7 +13,7 @@ const themeNames={'system':'Системная','light':'Светлая','dark':
 const accentPalette=[0xff1b447a,0xff496a4c,0xff795395,0xffad6a39,0xffb64c65,0xff609add,0xff75858a,0xff58a4c2,0xff8e75ba];
 class SettingsPage extends StatefulWidget{
  const SettingsPage({super.key,required this.ledger,required this.onChange,required this.onCycle,required this.onServices,required this.onBackup});
- final Ledger ledger;final VoidCallback onChange;final ValueChanged<BuildContext> onCycle,onServices,onBackup;
+ final Ledger ledger;final VoidCallback onChange;final Future<void> Function(BuildContext) onCycle,onServices,onBackup;
  @override State<SettingsPage> createState()=>_SettingsPageState();
 }
 class _SettingsPageState extends State<SettingsPage>{
@@ -21,8 +21,8 @@ class _SettingsPageState extends State<SettingsPage>{
  void change(){widget.onChange();if(mounted)setState((){});}
  @override Widget build(BuildContext context)=>Scaffold(body:CashewPage(title:'Настройки',backButton:true,allowDismiss:true,children:[
   const SettingsHeader(title:'Расчёты'),
-  SettingsContainer(title:'Расчётный цикл',description:l.cycleDay.toString()+' число каждого месяца',icon:Symbols.calendar_month_rounded,onTap:()async{widget.onCycle(context);}),
-  SettingsContainer(title:'Услуги и тарифы',description:'Счётчики, начисления и история тарифов',icon:Symbols.category_rounded,onTap:()=>widget.onServices(context)),
+  SettingsContainer(title:'Расчётный цикл',description:l.cycleDay.toString()+' число каждого месяца',icon:Symbols.calendar_month_rounded,onTap:()async{await widget.onCycle(context);if(mounted)setState((){});}),
+  SettingsContainer(title:'Услуги и тарифы',description:'Счётчики, начисления и история тарифов',icon:Symbols.category_rounded,onTap:()async{await widget.onServices(context);if(mounted)setState((){});}),
   const SettingsHeader(title:'Тема'),
   SettingsContainer(title:'Оформление',description:themeNames[l.theme],icon:Symbols.dark_mode_rounded,onTap:()async{
    await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>AppearancePage(ledger:l,onChange:change)));
