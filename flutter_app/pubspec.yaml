@@ -7,6 +7,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   sliding_sheet:
     path: packages/sliding_sheet
   flutter_lazy_indexed_stack: ^0.0.6
@@ -16,7 +18,7 @@ dependencies:
   auto_size_text: ^3.0.0
   material_symbols_icons: 4.2768.0
   shared_preferences: ^2.3.5
-  intl: ^0.19.0
+  intl: 0.20.2
   share_plus: ^10.1.4
   file_picker: ^8.1.7
 dev_dependencies:

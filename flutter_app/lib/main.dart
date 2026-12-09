@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart' hide TextInput;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -78,6 +79,8 @@ class _KomunalkaState extends State<Komunalka>{
   appStateSettings['closeNavigationHapticFeedback']=ledger.closeHaptics;
   final seed=Color(ledger.accent);
   return MaterialApp(debugShowCheckedModeBanner:false,title:'Квартплата',
+   locale:const Locale('ru'),supportedLocales:const [Locale('ru')],
+   localizationsDelegates:GlobalMaterialLocalizations.delegates,
    navigatorKey:navigator,scaffoldMessengerKey:messenger,
    builder:(ctx,child)=>Stack(children:[if(child!=null)child,Positioned(top:0,left:0,right:0,child:Material(type:MaterialType.transparency,child:GlobalSnackbar(key:snackbar)))]),
    theme:cashewTheme(seed,Brightness.light),darkTheme:cashewTheme(seed,Brightness.dark),
