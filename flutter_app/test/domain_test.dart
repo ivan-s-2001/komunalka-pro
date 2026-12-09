@@ -1,6 +1,34 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komunalka_flutter/domain.dart';
 void main(){
+ test('expense credit uses monthly service amount, previews do not consume, final remainder is capped',(){
+  final l=Ledger.empty();l.services.removeWhere((s)=>s.id!='rent');l.services.first.rates['2026-12']='12000';
+  final e=Expense(id:'repair',name:'Ремонт',date:'2026-12-09',amount:1000000,approved:1000000,status:'approved',serviceId:'rent',start:'2026-12',parameter:400000);
+  l.putExpense(e);
+  final a=l.open('2026-12'),b=l.open('2027-01'),c=l.open('2027-02');
+  expect(a.total,800000);expect(l.remaining(e),1000000);expect(c.total,1000000);
+  l.commitCredits(a);expect(l.remaining(e),600000);
+  l.commitCredits(a);expect(l.remaining(e),600000);
+  l.commitCredits(b);expect(c.total,1000000);
+  l.commitCredits(c);expect(l.remaining(e),0);
+  final restored=Ledger.decode(l.encode());expect(restored.remaining(restored.expenses.single),0);
+  expect(restored.open('2027-03').total,1200000);
+ });
+ test('credit strategies use actual monthly charge',(){
+  Expense e(String method,int p)=>Expense(id:'e',name:'Ремонт',date:'2026-12-09',amount:3000000,approved:3000000,status:'approved',method:method,serviceId:'rent',start:'2026-12',parameter:p);
+  expect(e('target',500000).requested('2026-12',1200000),700000);
+  expect(e('target',500000).requested('2027-01',1400000),900000);
+  expect(e('percent',3000).requested('2026-12',1200000),360000);
+  expect(e('parts',6).requested('2026-12',1200000),500000);
+ });
+ test('several agreements cannot exceed the service or outstanding balance',(){
+  final l=Ledger.empty();l.services.removeWhere((s)=>s.id!='rent');l.services.first.rates['2026-12']='12000';
+  for(final id in ['a','b'])l.putExpense(Expense(id:id,name:id,date:'2026-12-09',amount:2000000,approved:2000000,status:'approved',method:'full',serviceId:'rent',start:'2026-12'));
+  final c=l.open('2026-12');expect(c.creditTotal,1200000);expect(c.total,0);
+  l.commitCredits(c);expect(l.remaining(l.expenses.first),800000);
+  final next=l.open('2027-01');expect(next.creditTotal,1200000);expect(next.allCredits.length,2);
+ });
+
  test('period named by start month, boundary clamps',(){
   expect(duePeriod(DateTime(2027,1,5)),'2026-12');
   final c=Calculation('2026-12',5,[]);
