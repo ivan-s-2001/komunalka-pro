@@ -12,6 +12,11 @@ final Map<String, dynamic> appStateSettings = {
   'appAnimations': AppAnimations.all.index,
   'locale': 'ru',
   'font': 'Roboto',
+  'forceSmallHeader': false,
+  'outlinedIcons': false,
+  'expandedNavigationSidebar': false,
+  'closeNavigationHapticFeedback': true,
+  'tabNavigationHapticFeedback': false,
 };
 PlatformOS getPlatform() => defaultTargetPlatform == TargetPlatform.iOS
     ? PlatformOS.isIOS : PlatformOS.other;

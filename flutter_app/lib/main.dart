@@ -1,5 +1,6 @@
 // GPL-3.0. Native Flutter vertical slice, using Cashew-derived widgets.
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -7,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'cashew/compat.dart';
+import 'cashew/pageFramework.dart';
+import 'cashew/fadeIndexedStack.dart';
 import 'cashew/textWidgets.dart';
 import 'cashew/animatedExpanded.dart';
 import 'cashew/tappable.dart';
@@ -57,16 +60,30 @@ class _KomunalkaState extends State<Komunalka>{
    navigatorKey:navigator,scaffoldMessengerKey:messenger,
    theme:cashewTheme(seed,Brightness.light),darkTheme:cashewTheme(seed,Brightness.dark),
    themeMode:ledger.theme=='dark'?ThemeMode.dark:ledger.theme=='light'?ThemeMode.light:ThemeMode.system,
-   home:Builder(builder:(ctx)=>Scaffold(appBar:AppBar(title:TextFont(text:['Квартплата','История','Статистика'][tab],
-      fontSize:29,fontWeight:FontWeight.bold),actions:[IconButton(onPressed:()=>menu(ctx),icon:const Icon(Symbols.menu_rounded),tooltip:'Меню')]),
-    bottomNavigationBar:CashewNav(index:tab,onSelect:(v)=>setState(()=>tab=v)),
-    body:SafeArea(top:false,child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:620),
-     child:Column(children:[if(storageError)const Padding(padding:EdgeInsets.all(12),child:Text('Ошибка сохранения. Экспортируйте резервную копию.')),
-      Expanded(child:[home,history,statistics][tab](ctx))])))))));
+   home:Builder(builder:(ctx){
+    final wide=getWidthNavigationSidebar(ctx)>0;
+    final content=FadeIndexedStack(index:tab,duration:kIsWeb?const Duration(milliseconds:300):Duration.zero,
+     children:[home(ctx),history(ctx),statistics(ctx)]);
+    return PopScope(canPop:tab==0,onPopInvokedWithResult:(didPop,_) {
+     if(!didPop&&tab!=0)setState(()=>tab=0);
+    },child:Scaffold(
+     bottomNavigationBar:wide?null:CashewNav(index:tab,onSelect:(v)=>setState(()=>tab=v)),
+     body:SafeArea(top:false,child:Row(children:[
+      if(wide)NavigationRail(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),
+       labelType:NavigationRailLabelType.all,destinations:const [
+        NavigationRailDestination(icon:Icon(Symbols.calculate_rounded),label:Text('Расчёт')),
+        NavigationRailDestination(icon:Icon(Symbols.history_rounded),label:Text('История')),
+        NavigationRailDestination(icon:Icon(Symbols.bar_chart_rounded),label:Text('Статистика'))]),
+      Expanded(child:Column(children:[
+       if(storageError)const Padding(padding:EdgeInsets.all(12),child:Text('Ошибка сохранения. Экспортируйте резервную копию.')),
+       Expanded(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:760),child:content)))]))
+     ]))));
+   }));
  }
+ List<Widget> pageActions(BuildContext ctx)=>[IconButton(onPressed:()=>menu(ctx),icon:const Icon(Symbols.more_vert_rounded),tooltip:'Меню')];
  Widget home(BuildContext ctx){
   final meters=calc.lines.where((x)=>x.kind=='meter').toList(),ready=meters.where((x)=>x.usage!=null).length;
-  return ListView(key:const PageStorageKey('home'),padding:const EdgeInsets.only(bottom:24),children:[
+  return CashewPage(key:const PageStorageKey('home'),title:'Квартплата',actions:pageActions(ctx),children:[
    MonthStrip(period:period,onSelect:selectPeriod,onCalendar:()=>monthPicker(ctx)),
    AmountBox(calculation:calc,details:detailsPage()),
    if(!editable)Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:6),
@@ -96,8 +113,7 @@ class _KomunalkaState extends State<Komunalka>{
   if(c.kind=='manual')return c.current.isEmpty?'Внести сумму из квитанции':'Сумма из квитанции';
   return c.usage==null?rateLabel(c):quantity(c.usage)+' '+c.unit+' × '+c.rate.replaceAll('.',',')+' ₽';
  }
- Widget detailsPage()=>Scaffold(appBar:AppBar(leading:Builder(builder:(c)=>IconButton(onPressed:()=>Navigator.pop(c),icon:const Icon(Symbols.arrow_back_rounded),tooltip:'Назад')),title:TextFont(text:monthName(period),fontSize:23)),
-  body:ListView(padding:const EdgeInsets.all(18),children:[
+ Widget detailsPage()=>Scaffold(body:CashewPage(title:monthName(period),backButton:true,allowDismiss:true,padding:const EdgeInsets.all(18),children:[
    TextFont(text:money(calc.total),fontSize:29,fontWeight:FontWeight.bold),Caption(dateLabel(calc.start)+' — '+dateLabel(calc.end)),
    const SizedBox(height:18),for(final c in calc.lines)ChargeRow(line:c,subtitle:description(c),value:money(c.amount)),
    for(final a in calc.adjustments)SettingsRow(title:a.name,icon:Symbols.receipt_long_rounded,value:money(a.kopecks)),
@@ -204,11 +220,11 @@ class _KomunalkaState extends State<Komunalka>{
  }
  Widget history(BuildContext ctx){
   final list=ledger.periods.values.where((c)=>c.hasInput).toList()..sort((a,b)=>b.period.compareTo(a.period));
-  if(list.isEmpty)return Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
+  if(list.isEmpty)return CashewPage(title:'История',actions:pageActions(ctx),children:[Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
    const Icon(Symbols.history_rounded,size:52),const SizedBox(height:14),const TextFont(text:'Пока нет расчётов',fontSize:23),
    const Caption('Внесите первый месяц или восстановите резервную копию.'),const SizedBox(height:16),
-   Primary('Открыть расчёт',()=>selectPeriod(duePeriod()))])));
-  return ListView(padding:const EdgeInsets.only(bottom:24),children:[
+   Primary('Открыть расчёт',()=>selectPeriod(duePeriod()))]))]);
+  return CashewPage(title:'История',actions:pageActions(ctx),children:[
    Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:Primary('Выбрать месяц',()=>monthPicker(ctx),icon:Symbols.calendar_month_rounded)),
    for(var i=0;i<list.length;i++)...[
     if(i==0||list[i].period.substring(0,4)!=list[i-1].period.substring(0,4))SectionTitle(list[i].period.substring(0,4)),
@@ -219,12 +235,12 @@ class _KomunalkaState extends State<Komunalka>{
  Widget statistics(BuildContext ctx){
   final list=ledger.periods.values.where((c)=>c.complete).toList()..sort((a,b)=>a.period.compareTo(b.period));
   final last=list.length>12?list.sublist(list.length-12):list;
-  if(last.isEmpty)return const Center(child:Caption('Статистика появится после первого полного расчёта.'));
+  if(last.isEmpty)return CashewPage(title:'Статистика',actions:pageActions(ctx),children:const [Padding(padding:EdgeInsets.all(24),child:Caption('Статистика появится после первого полного расчёта.'))]);
   final max=last.map((x)=>x.total!).reduce((a,b)=>a>b?a:b);
   final sum=last.fold<BigInt>(BigInt.zero,(a,x)=>a+BigInt.from(x.total!));
   final amounts=<String,int>{};
   for(final c in last){for(final l in c.lines){amounts[l.name]=(amounts[l.name]??0)+(l.amount??0);}}
-  return ListView(padding:const EdgeInsets.all(18),children:[
+  return CashewPage(title:'Статистика',actions:pageActions(ctx),padding:const EdgeInsets.all(18),children:[
    const Caption('Последние 12 завершённых расчётов'),
    TextFont(text:sum>BigInt.from(maxSafe)?'Сумма слишком велика':money(sum.toInt()),fontSize:29,fontWeight:FontWeight.bold),
    const SizedBox(height:24),const TextFont(text:'По месяцам',fontSize:21,fontWeight:FontWeight.bold),

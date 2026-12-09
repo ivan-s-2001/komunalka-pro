@@ -11,10 +11,10 @@ void main(){
   await tester.pumpAndSettle();
   expect(find.text('Показания счётчиков'),findsOneWidget);
   expect(find.text('Расчёт'),findsWidgets);
-  await tester.tap(find.byTooltip('Ввести показания'));await tester.pumpAndSettle();
+  await tester.ensureVisible(find.byTooltip('Ввести показания'));await tester.tap(find.byTooltip('Ввести показания'));await tester.pumpAndSettle();
   expect(find.byType(TextFormField),findsWidgets);
   await tester.tap(find.byTooltip('Закрыть'));await tester.pumpAndSettle();
-  await tester.tap(find.text('История'));await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(NavigationDestination,'История'));await tester.pumpAndSettle();
   expect(find.text('Пока нет расчётов'),findsOneWidget);
   expect(tester.takeException(),isNull);
  });

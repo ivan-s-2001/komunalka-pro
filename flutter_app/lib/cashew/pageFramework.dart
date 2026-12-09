@@ -1,0 +1,78 @@
+// GPL-3.0. Utility-specific page wrapper around the vendored Cashew header.
+// Gesture thresholds and scroll-to-top behavior follow Cashew PageFramework.
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'compat.dart';
+import 'pageHeader.dart';
+
+class CashewPage extends StatefulWidget {
+ const CashewPage({super.key,required this.title,required this.children,this.actions=const [],
+  this.subtitle,this.backButton=false,this.onBack,this.footer,this.padding=EdgeInsets.zero,
+  this.largeHeader=true,this.scrollToTop=true,this.allowDismiss=false,this.onDismiss});
+ final String title;
+ final List<Widget> children,actions;
+ final Widget? subtitle,footer;
+ final bool backButton,largeHeader,scrollToTop,allowDismiss;
+ final EdgeInsetsGeometry padding;
+ final VoidCallback? onBack,onDismiss;
+ @override State<CashewPage> createState()=>_CashewPageState();
+}
+class _CashewPageState extends State<CashewPage> with TickerProviderStateMixin {
+ final scroll=ScrollController();
+ late final AnimationController opacity=AnimationController(vsync:this,value:.5);
+ late final AnimationController shift=AnimationController(vsync:this,value:0);
+ late final AnimationController drag=AnimationController(vsync:this,duration:const Duration(milliseconds:1000));
+ late final AnimationController top=AnimationController(vsync:this,duration:const Duration(milliseconds:500));
+ double x=0,y=0;
+ int? pointer;
+ bool edge=false,atTop=false,committed=false;
+ @override void initState(){super.initState();scroll.addListener(onScroll);}
+ void onScroll(){
+  if(!mounted||!scroll.hasClients)return;
+  final h=getExpandedHeaderHeight(context,widget.largeHeader?null:56);
+  final progress=(scroll.offset/math.max(1,h-56)).clamp(0.0,1.0).toDouble();
+  opacity.value=.5+.5*progress;shift.value=progress;
+  if(scroll.offset>400){top.forward();}else{top.reverse();}
+ }
+ void back(){if(widget.onBack!=null){widget.onBack!();}else{Navigator.maybePop(context);}}
+ void down(PointerDownEvent e){
+  if(!widget.allowDismiss||!Navigator.canPop(context)||pointer!=null)return;
+  pointer=e.pointer;x=0;y=0;committed=false;
+  edge=Directionality.of(context)==TextDirection.rtl?e.position.dx>MediaQuery.sizeOf(context).width-30:e.position.dx<30;
+  atTop=scroll.hasClients&&scroll.offset<=0;
+ }
+ void move(PointerMoveEvent e){
+  if(e.pointer!=pointer)return;
+  if(edge){x=math.max(0.0,x+(Directionality.of(context)==TextDirection.rtl?-e.delta.dx:e.delta.dx));}
+  if(atTop){y=math.max(0.0,y+e.delta.dy);}
+  if(!committed&&(x>=90||y>=125)){committed=true;if(appStateSettings['closeNavigationHapticFeedback']==true)HapticFeedback.selectionClick();}
+  drag.value=(math.max(x,y)/500).clamp(0.0,.6).toDouble();
+ }
+ void reset(){pointer=null;x=0;y=0;edge=false;atTop=false;committed=false;drag.reverse();}
+ void up(PointerUpEvent e){if(e.pointer!=pointer)return;final close=x>=90||y>=125;reset();if(close){if(widget.onDismiss!=null){widget.onDismiss!();}else{back();}}}
+ @override void dispose(){scroll.dispose();opacity.dispose();shift.dispose();drag.dispose();top.dispose();super.dispose();}
+ @override Widget build(BuildContext context){
+  final view=CustomScrollView(controller:scroll,slivers:[
+   PageFrameworkSliverAppBar(title:widget.title,backButton:widget.backButton,onBackButton:back,
+    animationControllerOpacity:opacity,animationControllerShift:shift,
+    expandedHeight:widget.largeHeader?null:56,actions:widget.actions,subtitle:widget.subtitle,
+    subtitleSize:widget.subtitle==null?null:18,
+    centeredTitleSmall:widget.largeHeader?null:false),
+   SliverPadding(padding:widget.padding,sliver:SliverList(delegate:SliverChildListDelegate(widget.children))),
+   const SliverToBoxAdapter(child:SizedBox(height:24)),
+  ]);
+  return Listener(onPointerDown:down,onPointerMove:move,onPointerUp:up,
+   onPointerCancel:(e){if(e.pointer==pointer)reset();},
+   child:AnimatedBuilder(animation:drag,builder:(ctx,child)=>Transform.translate(offset:Offset(0,drag.value*120),
+    child:Transform.scale(scale:1-drag.value*.18,child:child)),child:
+    Column(children:[Expanded(child:Stack(children:[
+     Positioned.fill(child:view),
+     if(widget.scrollToTop)Positioned(bottom:12,right:14,child:FadeTransition(opacity:top,
+      child:AnimatedBuilder(animation:top,builder:(c,child)=>IgnorePointer(ignoring:top.value<.1,child:child),
+       child:FloatingActionButton.small(heroTag:null,onPressed:()=>scroll.animateTo(0,
+        duration:const Duration(milliseconds:1200),curve:Curves.elasticOut),tooltip:'Наверх',child:const Icon(Symbols.arrow_upward_rounded))))),
+    ])),if(widget.footer!=null)widget.footer!])));
+ }
+}
