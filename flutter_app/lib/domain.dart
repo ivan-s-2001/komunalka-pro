@@ -135,11 +135,12 @@ class Calculation {
   }
 }
 class Ledger {
-  Ledger({required this.services,required this.periods,this.cycleDay=5,this.theme='system',this.accent=0xff1b447a});
+  Ledger({required this.services,required this.periods,this.cycleDay=5,this.theme='system',this.accent=0xff1b447a,this.numberAnimation=true,this.compactHeaders=false,this.closeHaptics=true});
   final List<Service> services;
   final Map<String,Calculation> periods;
   int cycleDay,accent;
   String theme;
+  bool numberAnimation,compactHeaders,closeHaptics;
   static List<Service> defaults()=>[
     Service(id:'rent',name:'Аренда',kind:'fixed',unit:'мес.',icon:'key',color:0xff7086ae,start:'1900-01'),
     Service(id:'electricity',name:'Электроэнергия',kind:'meter',unit:'кВт·ч',icon:'electric_bolt',color:0xffe6ac37,start:'1900-01'),
@@ -160,7 +161,7 @@ class Ledger {
       }).toList());
     });
   }
-  Map<String,dynamic> toJson()=>{'version':3,'cycleDay':cycleDay,'theme':theme,'accent':accent,
+  Map<String,dynamic> toJson()=>{'version':3,'cycleDay':cycleDay,'theme':theme,'accent':accent,'numberAnimation':numberAnimation,'compactHeaders':compactHeaders,'closeHaptics':closeHaptics,
     'services':services.map((e)=>e.toJson()).toList(),'periods':periods.map((k,v)=>MapEntry(k,v.toJson()))};
   String encode()=>jsonEncode(toJson());
   factory Ledger.decode(String data) {
@@ -169,7 +170,7 @@ class Ledger {
     if(j['version']!=3)throw const FormatException('Неизвестная версия копии');
     final l=Ledger(services:(j['services'] as List).map((e)=>Service.fromJson(mapOf(e))).toList(),
       periods:mapOf(j['periods']).map((k,v)=>MapEntry(k,Calculation.fromJson(mapOf(v)))),
-      cycleDay:j['cycleDay'] as int,theme:stringOf(j['theme']),accent:j['accent'] as int);
+      cycleDay:j['cycleDay'] as int,theme:stringOf(j['theme']),accent:j['accent'] as int,numberAnimation:j['numberAnimation'] as bool? ?? true,compactHeaders:j['compactHeaders'] as bool? ?? false,closeHaptics:j['closeHaptics'] as bool? ?? true);
     if(l.cycleDay<1||l.cycleDay>31||!['system','light','dark'].contains(l.theme)||
        l.services.map((s)=>s.id).toSet().length!=l.services.length||
        l.periods.entries.any((e)=>e.key!=e.value.period))throw const FormatException('Некорректная копия');

@@ -20,6 +20,8 @@ import 'adjustmentEditor.dart';
 import 'serviceEditor.dart';
 import 'statistics.dart';
 import 'history.dart';
+import 'onboarding.dart';
+import 'settings.dart';
 
 const storageKey='komunalka_flutter_ledger_v3';
 Future<void> main() async {
@@ -27,17 +29,18 @@ Future<void> main() async {
  try{
   final prefs=await SharedPreferences.getInstance(), raw=prefs.getString(storageKey);
   final l=raw==null?Ledger.empty():Ledger.decode(raw);
-  runApp(Komunalka(ledger:l,prefs:prefs));
+  runApp(Komunalka(ledger:l,prefs:prefs,firstLaunch:raw==null));
  }catch(e){runApp(MaterialApp(home:Scaffold(body:SafeArea(child:Center(child:Padding(
   padding:const EdgeInsets.all(24),child:Text('Не удалось открыть данные. Они не были перезаписаны.\n'+e.toString())))))));}
 }
 class Komunalka extends StatefulWidget{
- const Komunalka({super.key,required this.ledger,this.prefs});
- final Ledger ledger;final SharedPreferences? prefs;
+ const Komunalka({super.key,required this.ledger,this.prefs,this.firstLaunch=false});
+ final Ledger ledger;final SharedPreferences? prefs;final bool firstLaunch;
  @override State<Komunalka> createState()=>_KomunalkaState();
 }
 class _KomunalkaState extends State<Komunalka>{
  late Ledger ledger=widget.ledger;
+ late bool onboarding=widget.firstLaunch;
  late String period=duePeriod();
  int tab=0;bool unlocked=false,storageError=false;
  Future<void> writes=Future<void>.value();
@@ -60,12 +63,16 @@ class _KomunalkaState extends State<Komunalka>{
  void selectPeriod(String p){if(!validPeriod(p)||p=='9999-12')return;setState((){period=p;calc=ledger.open(p);unlocked=false;tab=0;});}
  @override Widget build(BuildContext context){
   appStateSettings['accentColor']=ledger.accent;
+  appStateSettings['numberCountUpAnimation']=ledger.numberAnimation;
+  appStateSettings['forceSmallHeader']=ledger.compactHeaders;
+  appStateSettings['closeNavigationHapticFeedback']=ledger.closeHaptics;
   final seed=Color(ledger.accent);
   return MaterialApp(debugShowCheckedModeBanner:false,title:'Квартплата',
    navigatorKey:navigator,scaffoldMessengerKey:messenger,
    theme:cashewTheme(seed,Brightness.light),darkTheme:cashewTheme(seed,Brightness.dark),
    themeMode:ledger.theme=='dark'?ThemeMode.dark:ledger.theme=='light'?ThemeMode.light:ThemeMode.system,
    home:Builder(builder:(ctx){
+    if(onboarding)return Onboarding(onStart:(day)async{final next=Ledger.empty()..cycleDay=day;await finishOnboarding(next);},onRestore:()async{final next=await pickBackup();if(next==null)return false;await finishOnboarding(next);return true;});
     final wide=getWidthNavigationSidebar(ctx)>0;
     final content=FadeIndexedStack(index:tab,duration:kIsWeb?const Duration(milliseconds:300):Duration.zero,
      children:[home(ctx),history(ctx),statistics(ctx)]);
@@ -214,16 +221,14 @@ class _KomunalkaState extends State<Komunalka>{
  }
  Widget history(BuildContext ctx)=>HistoryPage(ledger:ledger,selectedPeriod:period,onOpen:selectPeriod,actions:pageActions(ctx));
  Widget statistics(BuildContext ctx)=>StatisticsPage(ledger:ledger,actions:pageActions(ctx),onPeriod:selectPeriod);
+ Future<void> finishOnboarding(Ledger next)async{
+  if(widget.prefs!=null&&!(await widget.prefs!.setString(storageKey,next.encode())))throw StateError('Не удалось сохранить данные');
+  if(mounted)setState((){ledger=next;period=duePeriod();calc=ledger.open(period);onboarding=false;tab=0;unlocked=false;});
+ }
  Future<void> menu(BuildContext ctx)async{
-  await cashewSheet(ctx,'Меню',(s)=>Column(children:[
-   SettingsRow(title:'Расчётный цикл',subtitle:'День снятия показаний',icon:Symbols.calendar_month_rounded,value:ledger.cycleDay.toString()+' число',
-    onTap:(){Navigator.pop(s);cycle(ctx);}),
-   SettingsRow(title:'Услуги и тарифы',icon:Symbols.category_rounded,onTap:(){Navigator.pop(s);services(ctx);}),
-   SettingsRow(title:'Оформление',icon:Symbols.palette_rounded,onTap:(){Navigator.pop(s);appearance(ctx);}),
-   const Divider(),SettingsRow(title:'Резервные копии',subtitle:'Локальный JSON',icon:Symbols.backup_rounded,onTap:(){Navigator.pop(s);backup(ctx);}),
-   SettingsRow(title:'О приложении',subtitle:'Flutter · Cashew UI · GPL-3.0',icon:Symbols.info_rounded,
-    onTap:(){Navigator.pop(s);cashewSheet(ctx,'О приложении',(_)=>const Caption('Экспериментальная версия. Использует оригинальные компоненты Cashew; James Kokoska и участники проекта. GPL-3.0.'));}),
-  ]));
+  await Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>SettingsPage(ledger:ledger,
+   onChange:(){if(mounted)update((){});},
+   onCycle:cycle,onServices:services,onBackup:backup)));
  }
  Future<void> cycle(BuildContext ctx)async{
   int day=ledger.cycleDay;
@@ -234,19 +239,6 @@ class _KomunalkaState extends State<Komunalka>{
    const SizedBox(height:12),Caption('Декабрь 2026: '+dateLabel(boundary('2026-12',day))+' — '+dateLabel(boundary('2027-01',day))),
    const SizedBox(height:12),const Caption('Существующие месяцы сохраняют прежние границы. Изменение действует на новые расчёты.'),
    const SizedBox(height:16),Primary('Сохранить',(){update(()=>ledger.cycleDay=day);Navigator.pop(s);})])));
- }
- Future<void> appearance(BuildContext ctx)async{
-  await cashewSheet(ctx,'Оформление',(s)=>StatefulBuilder(builder:(s,local)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   for(final entry in {'system':'Системная','light':'Светлая','dark':'Тёмная'}.entries)
-    RadioListTile<String>(value:entry.key,groupValue:ledger.theme,title:TextFont(text:entry.value,fontSize:17),
-     onChanged:(v){update(()=>ledger.theme=v!);local((){});}),
-   const Divider(),const Caption('Акцентный цвет'),const SizedBox(height:12),
-   Wrap(spacing:12,runSpacing:12,children:[for(final color in [0xff1b447a,0xff496a4c,0xff795395,0xffad6a39,0xffb64c65])
-    InkWell(borderRadius:BorderRadius.circular(25),onTap:(){update(()=>ledger.accent=color);local((){});},
-     child:Container(width:48,height:48,decoration:BoxDecoration(color:Color(color),shape:BoxShape.circle),
-      child:ledger.accent==color?const Icon(Symbols.check_rounded,color:Colors.white):null))]),
-   const SizedBox(height:16),Primary('Готово',()=>Navigator.pop(s))
-  ])));
  }
  Future<void> services(BuildContext ctx)async{
   await Navigator.of(ctx).push<void>(MaterialPageRoute(builder:(_)=>ServicesPage(
@@ -262,16 +254,20 @@ class _KomunalkaState extends State<Komunalka>{
    const SizedBox(height:8),Primary('Восстановить из JSON',(){Navigator.pop(s);restore(ctx);},icon:Symbols.upload_rounded),
   ]));
  }
+ Future<Ledger?> pickBackup()async{
+  final picked=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['json'],withData:true);
+  if(picked==null)return null;
+  final bytes=picked.files.single.bytes;
+  if(bytes==null||bytes.length>15*1024*1024)throw const FormatException('Файл недоступен или слишком большой');
+  return Ledger.decode(utf8.decode(bytes));
+ }
  Future<void> restore(BuildContext ctx)async{
   try{
-   final picked=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['json'],withData:true);
-   if(picked==null||!mounted)return;
-   final bytes=picked.files.single.bytes;
-   if(bytes==null||bytes.length>15*1024*1024)throw const FormatException('Файл недоступен или слишком большой');
-   final next=Ledger.decode(utf8.decode(bytes));
+   final next=await pickBackup();
+   if(next==null||!mounted)return;
    if(!ctx.mounted)return;
    final ok=await confirm(ctx,'Заменить данные?','Найдено расчётов: '+next.periods.length.toString()+'. Текущие данные будут заменены. Сначала сделайте резервную копию.');
-   if(ok==true&&mounted){update((){ledger=next;period=duePeriod();calc=ledger.open(period);unlocked=false;tab=0;});message('Данные восстановлены');}
+   if(ok==true&&mounted){update((){ledger=next;period=duePeriod();calc=ledger.open(period);unlocked=false;tab=0;});navigator.currentState?.popUntil((route)=>route.isFirst);message('Данные восстановлены');}
   }catch(e){if(mounted)message('Не удалось восстановить: '+e.toString());}
  }
 }
