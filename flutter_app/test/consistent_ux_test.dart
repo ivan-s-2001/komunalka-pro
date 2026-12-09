@@ -44,4 +44,16 @@ void main(){
   expect(meter.current,isEmpty);
   expect(t.takeException(),isNull);
  });
+ testWidgets('initial previous reading remains editable after first digit',(t)async{
+  t.view.physicalSize=const Size(390,844);t.view.devicePixelRatio=1;
+  addTearDown(t.view.resetPhysicalSize);addTearDown(t.view.resetDevicePixelRatio);
+  await t.pumpWidget(Komunalka(ledger:Ledger.empty()));await t.pumpAndSettle();
+  await t.ensureVisible(find.text('Внести показания'));await t.tap(find.text('Внести показания'));await t.pumpAndSettle();
+  final field=find.byType(TextFormField).first;
+  await t.enterText(field,'1');await t.pumpAndSettle();
+  expect(t.widget<TextFormField>(field).controller!.text,'1');
+  await t.enterText(field,'123');await t.pumpAndSettle();
+  expect(t.widget<TextFormField>(field).controller!.text,'123');
+  expect(t.takeException(),isNull);
+ });
 }

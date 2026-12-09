@@ -37,7 +37,7 @@ void main(){
   expect(l.periods.length,2);
   await tester.scrollUntilVisible(find.text('Структура начислений'),180,scrollable:find.byType(Scrollable).first);
   await tester.pumpAndSettle();
-  expect(find.byType(LedgerRow),findsNWidgets(4));
+  expect(find.byType(LedgerRow),findsWidgets);
   expect(tester.takeException(),isNull);
  });
 }

@@ -197,6 +197,30 @@ class _ServiceEditorState extends State<ServiceEditor>{
   closing=true;final yes=await ask(context,'Отменить изменения?','Несохранённые настройки будут потеряны.','Отменить изменения');closing=false;
   if(yes==true&&mounted)finish(null);
  }
+ Future<void> consumptionHistory()async{
+  final service=original;
+  if(service==null)return;
+  final periods=widget.ledger.periods.values.toList()..sort((a,b)=>b.period.compareTo(a.period));
+  final entries=<Widget>[
+   for(final c in periods)
+    for(final l in c.lines.where((l)=>l.id==service.id&&l.usage!=null))
+     LedgerRow(leading:ServiceGlyph(icon:l.icon,color:l.color),title:monthName(c.period),
+      subtitle:chargeSummary(l),value:money(l.amount),onTap:()=>cashewSheet<void>(context,monthName(c.period),(_)=>Column(
+       crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        if(l.kind=='meter')...[
+         Caption('Предыдущие: '+l.previous+' '+l.unit),Caption('Текущие: '+l.current+' '+l.unit),
+        ],
+        Caption('Расход: '+quantity(l.usage)+' '+l.unit),Caption(rateLabel(l)),
+        TextFont(text:money(l.amount),fontSize:24,fontWeight:FontWeight.bold),
+       ]))),
+  ];
+  await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>Scaffold(body:CashewPage(
+   title:'История потребления',backButton:true,allowDismiss:true,children:[
+    Padding(padding:const EdgeInsets.all(18),child:Caption(service.name)),
+    if(entries.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Caption('Нет сохранённых показаний')),
+    ...entries,
+   ]))));
+ }
  Future<void> pickIcon()async{
   FocusManager.instance.primaryFocus?.unfocus();
   final v=await cashewSheet<String>(context,'Выбрать иконку',(_)=>ServiceIconPicker(initial:icon,labels:iconLabels));
@@ -242,6 +266,7 @@ class _ServiceEditorState extends State<ServiceEditor>{
      const SectionTitle('Предпросмотр'),
      ChargeRow(line:preview,subtitle:kinds[kind]!,value:kind=='fixed'?money(preview.amount):kind=='manual'?'—':rate.isEmpty?'—':rate.replaceAll('.',',')+' ₽'),
      if(error!=null)Padding(padding:const EdgeInsets.all(18),child:TextFont(text:error!,fontSize:13,textColor:Theme.of(context).colorScheme.error)),
+     if(original!=null&&['meter','quantity'].contains(original!.kind))SettingsRow(title:'История потребления',icon:Symbols.history_rounded,onTap:consumptionHistory),
      if(original!=null&&original!.rates.isNotEmpty)...[
       const SectionTitle('История тарифов'),
       for(final p in (original!.rates.keys.toList()..sort()).reversed)SettingsRow(title:monthName(p),icon:Symbols.history_rounded,value:original!.rates[p]!+' ₽'),

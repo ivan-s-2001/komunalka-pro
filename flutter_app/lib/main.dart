@@ -191,7 +191,7 @@ class _KomunalkaState extends State<Komunalka>{
     const SizedBox(height:12),
    ],
    Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Expanded(child:editPrevious||c.previous.isEmpty?
+    Expanded(child:editPrevious?
      NumericField(key:ValueKey(c.id+'-previous'),label:'Предыдущие',value:c.previous,onChanged:(v)=>change(()=>c.previous=v),
       error:c.previous.isNotEmpty&&scaled(c.previous,3)==null?'Проверьте число':null):
      Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -223,9 +223,10 @@ class _KomunalkaState extends State<Komunalka>{
   final target=calc;
   final originals=target.lines.where((x)=>x.kind=='meter').toList();
   final drafts=originals.map(copyCharge).toList();
+  final missingPrevious=originals.where((c)=>c.previous.isEmpty).map((c)=>c.id).toSet();
   final accepted=await cashewSheet<bool>(ctx,'Показания счётчиков',(s)=>StatefulBuilder(builder:(s,local)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
    if(drafts.isEmpty)const Caption('Нет услуг с расчётом по счётчикам'),
-   for(final c in drafts)meterFields(c,local),
+   for(final c in drafts)meterFields(c,local,editPrevious:missingPrevious.contains(c.id)),
    Primary('Сохранить',()=>Navigator.pop(s,true),icon:Symbols.check_rounded,disabled:drafts.isEmpty||drafts.any((c)=>!validInput(c))),
   ])),subtitle:monthName(period)+' · '+dateLabel(target.end));
   if(accepted==true&&mounted)update((){for(var i=0;i<originals.length;i++)applyCharge(originals[i],drafts[i]);});
