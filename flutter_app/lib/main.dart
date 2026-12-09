@@ -2,7 +2,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' hide TextInput;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:file_picker/file_picker.dart';
@@ -17,7 +17,7 @@ import 'cashew/tappable.dart';
 import 'domain.dart';
 import 'ui.dart';
 import 'adjustmentEditor.dart';
-import 'cashew/textInput.dart';
+import 'serviceEditor.dart';
 
 const storageKey='komunalka_flutter_ledger_v3';
 Future<void> main() async {
@@ -280,86 +280,8 @@ class _KomunalkaState extends State<Komunalka>{
   ])));
  }
  Future<void> services(BuildContext ctx)async{
-  await cashewSheet(ctx,'Услуги и тарифы',(s)=>StatefulBuilder(builder:(s,local)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   for(final svc in ledger.services.where((x)=>x.until==null))SettingsRow(title:svc.name,icon:serviceIcon(svc.icon),
-    subtitle:svc.kind=='manual'?'Ручное начисление':svc.rateAt(duePeriod()).isEmpty?'Не настроено':svc.rateAt(duePeriod())+' ₽ / '+svc.unit,
-    onTap:(){Navigator.pop(s);tariff(ctx,svc);}),
-   const SizedBox(height:12),Primary('Добавить услугу',(){Navigator.pop(s);catalog(ctx);},icon:Symbols.add_rounded),
-   if(ledger.services.any((x)=>x.until!=null))...[
-    const SizedBox(height:18),const TextFont(text:'Архив',fontSize:17,fontWeight:FontWeight.bold),
-    for(final svc in ledger.services.where((x)=>x.until!=null))SettingsRow(title:svc.name,icon:serviceIcon(svc.icon),
-     subtitle:'Архив с '+monthName(svc.until!),onTap:(){update(()=>svc.until=null);local((){});})]
-  ])));
- }
- Future<void> tariff(BuildContext ctx,Service svc)async{
-  final effective=duePeriod();String value=svc.rateAt(effective);String? error;
-  await cashewSheet(ctx,svc.name,(s)=>StatefulBuilder(builder:(s,local)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   if(svc.kind!='manual')...[
-    NumericField(label:svc.kind=='fixed'?'Сумма за месяц, ₽':'Тариф, ₽ / '+svc.unit,value:value,onChanged:(v)=>value=v,error:error),
-    const SizedBox(height:12),Caption('Действует с '+monthName(effective)),
-    const SizedBox(height:16),Primary('Сохранить тариф',(){
-     if(scaled(value,svc.kind=='fixed'?2:4)==null){local(()=>error='Проверьте значение');return;}
-     update((){svc.rates[effective]=value;final c=ledger.periods[effective];if(c!=null){for(final l in c.lines.where((x)=>x.id==svc.id)){l.rate=value;}}});
-     Navigator.pop(s);
-    }),
-    const SizedBox(height:16),const TextFont(text:'История тарифов',fontSize:17,fontWeight:FontWeight.bold),
-    for(final p in (svc.rates.keys.toList()..sort()).reversed)SettingsRow(title:monthName(p),icon:Symbols.history_rounded,value:svc.rates[p]!+' ₽'),
-   ],
-   const SizedBox(height:12),TextButton.icon(onPressed:()async{
-    Navigator.pop(s);final yes=await confirm(ctx,'Архивировать услугу?','Она останется в сохранённых месяцах и не попадёт в новые расчёты начиная со следующего периода.');
-    if(yes==true&&mounted)update(()=>svc.until=shiftPeriod(effective,1));
-   },icon:const Icon(Symbols.archive_rounded),label:const Text('Архивировать со следующего месяца')),
-  ])));
- }
- static const templates=<List<String>>[
-  ['Аренда / наём жилья','fixed','мес.','key'],['Электроэнергия','meter','кВт·ч','electric_bolt'],
-  ['Холодная вода','meter','м³','water_drop'],['Горячая вода','meter','м³','shower'],
-  ['Водоотведение','manual','м³','waves'],['Газоснабжение','meter','м³','gas'],['Отопление','manual','Гкал','heat'],
-  ['Подогрев воды','manual','Гкал','heat'],['Вывоз ТКО','fixed','мес.','trash'],
-  ['Содержание жилья','quantity','м²','apartment'],['Текущий ремонт','fixed','мес.','repair'],
-  ['Капитальный ремонт','quantity','м²','repair'],['Управление домом','fixed','мес.','apartment'],
-  ['Общедомовое электричество','manual','кВт·ч','electric_bolt'],['Общедомовое ХВС','manual','м³','water_drop'],
-  ['Общедомовое ГВС','manual','м³','shower'],['Общедомовое водоотведение','manual','м³','waves'],
-  ['Баллонный газ','quantity','кг','gas'],['Твёрдое топливо','quantity','кг','heat'],
-  ['Интернет','fixed','мес.','wifi'],['Телевидение','fixed','мес.','tv'],['Телефон','fixed','мес.','phone'],
-  ['Домофон','fixed','мес.','door'],['Охрана','fixed','мес.','security'],['Консьерж','fixed','мес.','person'],
-  ['Парковка','fixed','мес.','car'],['Гараж / кладовая','fixed','мес.','garage'],
-  ['Уборка подъезда','fixed','мес.','cleaning'],['Страхование','fixed','мес.','security'],
-  ['Своя услуга','manual','шт.','category']];
- Future<void> catalog(BuildContext ctx)async{
-  String search='';
-  await cashewSheet(ctx,'Добавить услугу',(s)=>StatefulBuilder(builder:(s,local)=>Column(children:[
-   TextInput(labelText:'Поиск',icon:Symbols.search_rounded,padding:EdgeInsetsDirectional.zero,onChanged:(v)=>local(()=>search=v)),
-   const SizedBox(height:12),
-   for(final t in templates.where((t)=>t[0].toLowerCase().contains(search.toLowerCase())))
-    SettingsRow(title:t[0],icon:serviceIcon(t[3]),onTap:(){Navigator.pop(s);addService(ctx,t);})
-  ])));
- }
- Future<void> addService(BuildContext ctx,List<String> t)async{
-  String name=t[0]=='Своя услуга'?'':t[0],kind=t[1],unit=t[2],icon=t[3],rate='';String? error;
-  final effective=duePeriod();
-  await cashewSheet(ctx,'Новая услуга',(s)=>StatefulBuilder(builder:(s,local)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   TextInput(labelText:'Название',initialValue:name,padding:EdgeInsetsDirectional.zero,onChanged:(v)=>name=v),
-   const SizedBox(height:12),DropdownButtonFormField<String>(value:kind,decoration:const InputDecoration(labelText:'Способ расчёта'),
-    items:[for(final e in {'fixed':'Фиксированная сумма','meter':'По счётчику','quantity':'Количество × тариф','manual':'Вручную из квитанции'}.entries)
-     DropdownMenuItem(value:e.key,child:Text(e.value))],onChanged:(v)=>local(()=>kind=v!)),
-   const SizedBox(height:12),if(kind=='meter'||kind=='quantity')TextInput(labelText:'Единица измерения',initialValue:unit,padding:EdgeInsetsDirectional.zero,onChanged:(v)=>unit=v),
-   if(kind!='manual')...[
-    const SizedBox(height:12),NumericField(label:'Сумма / тариф, ₽',value:rate,onChanged:(v)=>rate=v,error:error)],
-   const SizedBox(height:12),const Caption('Иконка'),const SizedBox(height:6),
-   Wrap(spacing:8,runSpacing:8,children:[for(final entry in serviceIcons.entries)
-    IconButton.filledTonal(isSelected:icon==entry.key,onPressed:()=>local(()=>icon=entry.key),icon:Icon(entry.value),
-     tooltip:entry.key)]),
-   if(error!=null)TextFont(text:error!,fontSize:13,textColor:Theme.of(s).colorScheme.error),
-   const SizedBox(height:12),Primary('Добавить',(){
-    if(name.trim().isEmpty||(kind!='manual'&&scaled(rate,kind=='fixed'?2:4)==null)||(['meter','quantity'].contains(kind)&&unit.trim().isEmpty)){
-     local(()=>error='Заполните название, тариф и единицу измерения');return;}
-    final svc=Service(id:'service-'+DateTime.now().microsecondsSinceEpoch.toString(),name:name.trim(),kind:kind,
-      unit:kind=='fixed'?'мес.':unit,icon:icon,color:ledger.accent,start:effective,rates:kind=='manual'?{}:{effective:rate});
-    update((){ledger.services.add(svc);final c=ledger.periods[effective];if(c!=null)c.lines.add(Charge.fromService(svc,effective));});
-    Navigator.pop(s);
-   }),
-  ])));
+  await Navigator.of(ctx).push<void>(MaterialPageRoute(builder:(_)=>ServicesPage(
+   ledger:ledger,onChange:(){if(mounted)update((){});})));
  }
  Future<void> backup(BuildContext ctx)async{
   await cashewSheet(ctx,'Резервные копии',(s)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
