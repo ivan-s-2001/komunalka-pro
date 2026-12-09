@@ -23,6 +23,7 @@ String monthName(String p)=>monthNames[int.parse(p.substring(5))-1]+' '+p.substr
 String dateLabel(DateTime d)=>d.day.toString().padLeft(2,'0')+'.'+d.month.toString().padLeft(2,'0')+'.'+d.year.toString();
 String money(int? kopecks)=>kopecks==null?'—':NumberFormat('#,##0.00','ru_RU').format(kopecks/100)+' ₽';
 Color creditColor(BuildContext context)=>Theme.of(context).brightness==Brightness.light?const Color(0xff327849):const Color(0xff88c79a);
+String serviceCountWord(int n)=>n%100>=11&&n%100<=14?'услуг':n%10==1?'услуга':n%10>=2&&n%10<=4?'услуги':'услуг';
 String quantity(int? milli)=>milli==null?'—':NumberFormat('#,##0.###','ru_RU').format(milli/1000);
 String rateLabel(Charge c)=>c.rate.isEmpty?'Тариф не задан':c.rate.replaceAll('.',',')+' ₽ / '+c.unit;
 
@@ -150,7 +151,7 @@ class SectionTitle extends StatelessWidget{
  final String title,tooltip;
  final List<Widget> actions;
  final bool compact;final VoidCallback? action;final IconData icon;
- @override Widget build(BuildContext context)=>Padding(padding:EdgeInsetsDirectional.fromSTEB(18,compact?4:16,12,compact?4:8),
+ @override Widget build(BuildContext context)=>Padding(padding:EdgeInsetsDirectional.fromSTEB(18,compact?2:16,12,compact?2:8),
   child:Row(children:[Expanded(child:TextFont(text:title,fontSize:19,fontWeight:FontWeight.w600,maxLines:2)),
    ...actions,if(action!=null)IconButton(icon:Icon(icon),tooltip:tooltip,onPressed:action)]));
 }

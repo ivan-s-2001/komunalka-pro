@@ -143,9 +143,9 @@ class _StatisticsPageState extends State<StatisticsPage>{
    Padding(padding:const EdgeInsets.fromLTRB(18,8,18,0),child:Caption('Завершено '+count.toString()+' из '+months.length.toString()+' расчётов')),
    if(spent!=BigInt.zero||returned!=BigInt.zero||credits!=BigInt.zero)...[
     const SectionTitle('Разовые расходы'),
-    SettingsRow(title:'Расходы',icon:Symbols.construction_rounded,value:exactMoney(spent)),
-    SettingsRow(title:'Возвраты',icon:Symbols.undo_rounded,value:exactMoney(-returned)),
-    SettingsRow(title:'Зачёты',icon:Symbols.receipt_long_rounded,value:exactMoney(-credits)),
+    if(spent!=BigInt.zero)SettingsRow(title:'Расходы',icon:Symbols.construction_rounded,value:exactMoney(spent)),
+    if(returned!=BigInt.zero)SettingsRow(title:'Возвраты',icon:Symbols.undo_rounded,value:exactMoney(-returned)),
+    if(credits!=BigInt.zero)SettingsRow(title:'Зачёты',icon:Symbols.receipt_long_rounded,value:exactMoney(-credits)),
    ],
    if(count==0)const Padding(padding:EdgeInsets.all(24),child:Caption('В выбранном периоде нет завершённых расчётов.'))
    else ...[

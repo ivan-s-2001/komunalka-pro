@@ -111,12 +111,14 @@ class _KomunalkaState extends State<Komunalka>{
  Widget home(BuildContext ctx){
   final overview=HomeMonthCard(calc:calc,onSelect:selectPeriod,onCalendar:()=>monthPicker(ctx),onDetails:()=>openCalculation(ctx));
   final trend=Column(children:[SectionTitle('Динамика',compact:true,action:()=>chooseTab(3),icon:Symbols.chevron_right_rounded,tooltip:'Аналитика'),HomeTrend(ledger:ledger,period:period,onTap:()=>chooseTab(3))]);
-  return CashewPage(key:pageKeys[0],title:'Главная',largeHeader:false,contentTopSpacing:12,contentBottomSpacing:16,actions:[
+  return CashewPage(key:pageKeys[0],title:'Главная',largeHeader:false,contentTopSpacing:MediaQuery.sizeOf(ctx).height<700?6:12,contentBottomSpacing:16,actions:[
    IconButton(onPressed:()=>homeSettings(ctx),icon:const Icon(Symbols.more_vert_rounded),tooltip:'Настроить главную'),
   ],children:[
    LayoutBuilder(builder:(context,c){
     final height=MediaQuery.sizeOf(context).height-MediaQuery.paddingOf(context).vertical;
-    final limit=height>=810?4:height>=700?3:2;
+    final compact=height<700;
+    final extraRows=(calc.allCredits.isNotEmpty?1:0)+(calc.adjustments.isNotEmpty?1:0);
+    final limit=height>=810?(extraRows>1?3:4):height>=700?(extraRows>1?2:3):2;
     final ordered=[...calc.lines.where((l)=>l.id=='rent'),...calc.lines.where((l)=>l.id!='rent')];
     final show=ordered.length<=limit?ordered:ordered.take(limit-1).toList();
     final rest=ordered.skip(show.length).toList();
@@ -126,14 +128,14 @@ class _KomunalkaState extends State<Komunalka>{
       IconButton(tooltip:'Полный расчёт',onPressed:()=>openCalculation(ctx),icon:const Icon(Symbols.chevron_right_rounded)),
      ]),
      for(final line in show)ChargeRow(line:line,subtitle:chargeSummary(line),value:money(line.amount),compact:true,onTap:()=>lineSheet(ctx,line)),
-     if(rest.isNotEmpty)LedgerRow(leading:ServiceGlyph(icon:'more',color:Theme.of(context).colorScheme.secondary.value,size:18),title:'Ещё '+rest.length.toString()+' услуг',value:money(rest.any((l)=>l.amount==null)?null:rest.fold<int>(0,(sum,l)=>sum+l.amount!)),compact:true,onTap:()=>openCalculation(ctx)),
+     if(rest.isNotEmpty)LedgerRow(leading:ServiceGlyph(icon:'more',color:Theme.of(context).colorScheme.secondary.value,size:18),title:'Ещё '+rest.length.toString()+' '+serviceCountWord(rest.length),value:money(rest.any((l)=>l.amount==null)?null:rest.fold<int>(0,(sum,l)=>sum+l.amount!)),compact:true,onTap:()=>openCalculation(ctx)),
      if(calc.allCredits.isNotEmpty)LedgerRow(leading:const ServiceGlyph(icon:'repair',color:0xff789b82,size:18),title:calc.allCredits.length==1?calc.allCredits.first.name:'Компенсации',subtitle:calc.allCredits.length==1?'Компенсация':'',value:money(-calc.creditTotal),valueColor:creditColor(context),compact:true,onTap:()=>openCalculation(ctx)),
-     if(calc.adjustments.isNotEmpty)LedgerRow(leading:const Icon(Symbols.receipt_long_rounded),title:'Корректировки',value:money(calc.adjustments.fold<int>(0,(a,b)=>a+b.kopecks)),compact:true,onTap:()=>openCalculation(ctx)),
+     if(calc.adjustments.isNotEmpty)LedgerRow(leading:ServiceGlyph(icon:'receipt',color:Theme.of(context).colorScheme.secondary.value,size:18),title:'Корректировки',value:money(calc.adjustments.fold<int>(0,(a,b)=>a+b.kopecks)),compact:true,onTap:()=>openCalculation(ctx)),
      if(calc.lines.isEmpty)SettingsRow(title:'Добавить услугу',icon:Symbols.add_rounded,onTap:()=>chooseTab(2)),
     ]);
-    final left=Column(children:[overview,const SizedBox(height:4),rows]);
+    final left=Column(children:[overview,SizedBox(height:compact?0:4),rows]);
     if(!ledger.showHomeGraph)return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:620),child:left));
-    return c.maxWidth>=850?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:left),Expanded(child:trend)]):Column(children:[left,const SizedBox(height:12),trend]);
+    return c.maxWidth>=850?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:left),Expanded(child:trend)]):Column(children:[left,SizedBox(height:compact?0:12),trend]);
    }),
   ]);
  }

@@ -4,6 +4,23 @@ import 'package:komunalka_flutter/main.dart';
 import 'package:komunalka_flutter/domain.dart';
 import 'package:komunalka_flutter/homeDashboard.dart';
 void main(){
+ testWidgets('small phone keeps graph, rent and compensation above navigation',(t)async{
+  t.view.physicalSize=const Size(320,640);t.view.devicePixelRatio=1;
+  addTearDown(t.view.resetPhysicalSize);addTearDown(t.view.resetDevicePixelRatio);
+  final l=Ledger.empty();final p=duePeriod();
+  for(final service in l.services){service.rates[shiftPeriod(p,-1)]=service.id=='rent'?'11500':'10';}
+  for(final month in [shiftPeriod(p,-1),p]){
+   final c=l.open(month);
+   for(final line in c.lines.where((x)=>x.kind=='meter')){line.previous='10';line.current='12';}
+  }
+  l.putExpense(Expense(id:'r',name:'Ремонт',date:DateTime.now().toIso8601String(),amount:3000000,approved:3000000,status:'approved',start:p,parameter:400000));l.commitCredits(l.open(p));
+  await t.pumpWidget(Komunalka(ledger:l));await t.pumpAndSettle();
+  expect(find.text('Аренда'),findsOneWidget);expect(find.text('Ремонт'),findsOneWidget);
+  expect(find.text('Ещё 3 услуги'),findsOneWidget);
+  expect(t.getBottomRight(find.byType(HomeTrend)).dy,lessThanOrEqualTo(t.getTopLeft(find.byType(NavigationBar)).dy));
+  expect(t.takeException(),isNull);
+ });
+
  testWidgets('compact header stays fixed and action remains accessible when scrolling',(t)async{
   t.view.physicalSize=const Size(390,500);t.view.devicePixelRatio=1;
   addTearDown(t.view.resetPhysicalSize);addTearDown(t.view.resetDevicePixelRatio);
