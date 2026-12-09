@@ -167,7 +167,7 @@ class AmountBox extends StatelessWidget{
         const SizedBox(height:6),
         Caption(ready==meters.length?'Показания внесены':'Внесено показаний',size:12),
        ])) else const SizedBox(height:10),
-      ])))))));
+      ]))))));
  }
 }
 class CashewNav extends StatelessWidget{
