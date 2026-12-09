@@ -19,6 +19,7 @@ import 'domain.dart';
 import 'ui.dart';
 import 'adjustmentEditor.dart';
 import 'serviceEditor.dart';
+import 'expenses.dart';
 import 'statistics.dart';
 import 'history.dart';
 import 'homeDashboard.dart';
@@ -52,7 +53,7 @@ class _KomunalkaState extends State<Komunalka>{
  final messenger=GlobalKey<ScaffoldMessengerState>();
  final snackbar=GlobalKey<GlobalSnackbarState>();
  final navigator=GlobalKey<NavigatorState>();
- final pageKeys=List.generate(4,(_)=>GlobalKey<CashewPageState>());
+ final pageKeys=List.generate(5,(_)=>GlobalKey<CashewPageState>());
  int? _themeAccent;
  ThemeData? _lightTheme,_darkTheme;
  void chooseTab(int index){
@@ -72,7 +73,7 @@ class _KomunalkaState extends State<Komunalka>{
    }catch(e){if(mounted){setState(()=>storageError=true);message('Ошибка сохранения. Сделайте резервную копию.');}}
   });
  }
- void update(VoidCallback f){setState(f);save();}
+ void update(VoidCallback f,{bool calculation=false}){setState((){f();if(calculation){ledger.commitCredits(calc);}else{ledger.refreshCredits();}});save();}
  void selectPeriod(String p){if(!validPeriod(p)||p=='9999-12')return;setState((){period=p;calc=ledger.open(p);unlocked=false;tab=0;});}
  @override Widget build(BuildContext context){
   appStateSettings['accentColor']=ledger.accent;
@@ -91,7 +92,7 @@ class _KomunalkaState extends State<Komunalka>{
     if(onboarding)return Onboarding(onStart:(day)async{final next=Ledger.empty()..cycleDay=day;await finishOnboarding(next);},onRestore:()async{final next=await pickBackup();if(next==null)return false;await finishOnboarding(next);return true;});
     final wide=getWidthNavigationSidebar(ctx)>0;
     final content=FadeIndexedStack(index:tab,duration:kIsWeb?const Duration(milliseconds:180):Duration.zero,
-     children:[home(ctx),history(ctx),statistics(ctx),more(ctx)]);
+     children:[home(ctx),history(ctx),ServicesPage(ledger:ledger,onChange:()=>update((){}),embedded:true,pageKey:pageKeys[2]),statistics(ctx),more(ctx)]);
     return PopScope(canPop:tab==0,onPopInvokedWithResult:(didPop,_) {
      if(!didPop&&tab!=0)setState(()=>tab=0);
     },child:Scaffold(
@@ -107,7 +108,7 @@ class _KomunalkaState extends State<Komunalka>{
  List<Widget> pageActions(BuildContext ctx)=>[IconButton(onPressed:()=>menu(ctx),icon:const Icon(Symbols.more_vert_rounded),tooltip:'Меню')];
  Widget home(BuildContext ctx){
   final overview=HomeMonthCard(calc:calc,onSelect:selectPeriod,onCalendar:()=>monthPicker(ctx),onDetails:()=>openCalculation(ctx));
-  final trend=Column(children:[SectionTitle('Динамика',action:()=>chooseTab(2),icon:Symbols.chevron_right_rounded,tooltip:'Аналитика'),HomeTrend(ledger:ledger,period:period,onTap:()=>chooseTab(2))]);
+  final trend=Column(children:[SectionTitle('Динамика',action:()=>chooseTab(3),icon:Symbols.chevron_right_rounded,tooltip:'Аналитика'),HomeTrend(ledger:ledger,period:period,onTap:()=>chooseTab(3))]);
   return CashewPage(key:pageKeys[0],title:'Главная',largeHeader:false,actions:[
    IconButton(onPressed:()=>homeSettings(ctx),icon:const Icon(Symbols.more_vert_rounded),tooltip:'Настроить главную'),
   ],children:[
@@ -125,8 +126,9 @@ class _KomunalkaState extends State<Komunalka>{
      ])),
      for(final line in show)ChargeRow(line:line,subtitle:chargeSummary(line),value:money(line.amount),compact:true,onTap:()=>lineSheet(ctx,line)),
      if(rest.isNotEmpty)LedgerRow(leading:const Icon(Symbols.more_horiz_rounded,size:28),title:'Ещё '+rest.length.toString()+' услуг',value:money(rest.any((l)=>l.amount==null)?null:rest.fold<int>(0,(sum,l)=>sum+l.amount!)),compact:true,onTap:()=>openCalculation(ctx)),
+     if(calc.allCredits.isNotEmpty)LedgerRow(leading:const ServiceGlyph(icon:'repair',color:0xff789b82,size:18),title:calc.allCredits.length==1?calc.allCredits.first.name:'Компенсации',subtitle:calc.allCredits.length==1?'Компенсация':'',value:money(-calc.creditTotal),compact:true,onTap:()=>openCalculation(ctx)),
      if(calc.adjustments.isNotEmpty)LedgerRow(leading:const Icon(Symbols.receipt_long_rounded),title:'Корректировки',value:money(calc.adjustments.fold<int>(0,(a,b)=>a+b.kopecks)),compact:true,onTap:()=>openCalculation(ctx)),
-     if(calc.lines.isEmpty)SettingsRow(title:'Добавить услугу',icon:Symbols.add_rounded,onTap:()=>services(ctx)),
+     if(calc.lines.isEmpty)SettingsRow(title:'Добавить услугу',icon:Symbols.add_rounded,onTap:()=>chooseTab(2)),
     ]);
     final left=Column(children:[overview,rows]);
     if(!ledger.showHomeGraph)return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:620),child:left));
@@ -156,6 +158,9 @@ class _KomunalkaState extends State<Komunalka>{
     SectionTitle('Начисления',action:calc.lines.any((c)=>c.kind=='meter')?()=>refresh(()=>readings(route)):null,tooltip:'Ввести показания'),
     if(calc.lines.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Primary('Добавить услугу',()=>refresh(()=>services(route)))),
     for(final c in calc.lines)ChargeRow(line:c,subtitle:chargeSummary(c),value:money(c.amount),onTap:()=>refresh(()=>lineSheet(route,c))),
+    if(calc.allCredits.isNotEmpty)const SectionTitle('Компенсации'),
+    for(final cr in calc.allCredits)LedgerRow(leading:const ServiceGlyph(icon:'repair',color:0xff789b82),title:cr.name,subtitle:calc.previewCredits.contains(cr)?'Предварительно':'',value:money(-cr.amount),onTap:()=>refresh(()=>openExpense(route,cr.expenseId))),
+    if(calc.previewCredits.isNotEmpty&&calc.complete)Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:Primary('Сохранить расчёт',()=>refresh(()async{update((){},calculation:true);}),icon:Symbols.check_rounded)),
     if(calc.adjustments.isNotEmpty)const SectionTitle('Корректировки'),
     for(var i=0;i<calc.adjustments.length;i++)SettingsRow(title:calc.adjustments[i].name,icon:Symbols.receipt_long_rounded,value:money(calc.adjustments[i].kopecks),onTap:editable?()=>refresh(()=>adjust(route,index:i)):null),
     if(editable)SettingsRow(title:'Добавить корректировку',icon:Symbols.add_rounded,onTap:()=>refresh(()=>adjust(route))),
@@ -166,6 +171,10 @@ class _KomunalkaState extends State<Komunalka>{
    return Scaffold(body:page);
   })));
  }
+ Future<void> openExpense(BuildContext ctx,String id)async{
+  if(!ledger.expenses.any((e)=>e.id==id))return;
+  await Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>ExpenseDetail(ledger:ledger,id:id,onChange:()=>update((){}))));
+ }
  Future<void> editNote(BuildContext ctx)async{
   if(!editable){await unlock(ctx);if(!editable||!mounted||!ctx.mounted)return;}
   final target=calc;
@@ -174,7 +183,7 @@ class _KomunalkaState extends State<Komunalka>{
    TextFormField(initialValue:draft,maxLines:4,maxLength:1000,decoration:const InputDecoration(labelText:'Комментарий'),onChanged:(v)=>draft=v),
    const SizedBox(height:12),Primary('Сохранить',()=>Navigator.pop(s,true)),
   ]),subtitle:monthName(target.period));
-  if(result==true&&mounted){update(()=>target.note=draft.trim());message('Заметка сохранена');}
+  if(result==true&&mounted){update(()=>target.note=draft.trim(),calculation:true);message('Заметка сохранена');}
  }
  Future<void> homeSettings(BuildContext ctx)async{
   await Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>StatefulBuilder(builder:(route,local){
@@ -248,7 +257,7 @@ class _KomunalkaState extends State<Komunalka>{
    for(final c in drafts)meterFields(c,local,editPrevious:missingPrevious.contains(c.id)),
    Primary('Сохранить',()=>Navigator.pop(s,true),icon:Symbols.check_rounded,disabled:drafts.isEmpty||drafts.any((c)=>!validInput(c))),
   ])),subtitle:monthName(period)+' · '+dateLabel(target.end));
-  if(accepted==true&&mounted){update((){for(var i=0;i<originals.length;i++)applyCharge(originals[i],drafts[i]);});message('Показания сохранены');}
+  if(accepted==true&&mounted){update((){for(var i=0;i<originals.length;i++)applyCharge(originals[i],drafts[i]);},calculation:true);message('Показания сохранены');}
  }
  Future<void> lineSheet(BuildContext ctx,Charge c)async{
   final edit=await cashewSheet<bool>(ctx,c.name,(s)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -282,7 +291,7 @@ class _KomunalkaState extends State<Komunalka>{
     const SizedBox(height:14),Primary('Сохранить',()=>Navigator.pop(s,true),icon:Symbols.check_rounded,disabled:!validInput(draft)),
    ]);
   }),subtitle:c.name+' · '+monthName(period));
-  if(accepted==true&&mounted){update(()=>applyCharge(c,draft));message('Начисление сохранено');}
+  if(accepted==true&&mounted){update(()=>applyCharge(c,draft),calculation:true);message('Начисление сохранено');}
  }
  Widget detailValue(String label,String value)=>Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[
   Expanded(child:Caption(label)),const SizedBox(width:12),Flexible(child:TextFont(text:value,fontSize:15,fontWeight:FontWeight.bold,textAlign:TextAlign.end,maxLines:3)),
@@ -293,8 +302,8 @@ class _KomunalkaState extends State<Komunalka>{
   final result=await Navigator.of(ctx).push<Object?>(MaterialPageRoute(builder:(_)=>AdjustmentEditor(
    period:target.period,original:index==null?null:target.adjustments[index])));
   if(!mounted||result==null)return;
-  if(result=='delete'&&index!=null){update(()=>target.adjustments.removeAt(index));}
-  else if(result is Adjustment){update((){if(index==null){target.adjustments.add(result);}else{target.adjustments[index]=result;}});}
+  if(result=='delete'&&index!=null){update(()=>target.adjustments.removeAt(index),calculation:true);}
+  else if(result is Adjustment){update((){if(index==null){target.adjustments.add(result);}else{target.adjustments[index]=result;}},calculation:true);}
  }
  String reportText(){
   final lines=<String>['Квартплата за '+monthName(period),dateLabel(calc.start)+' — '+dateLabel(calc.end),''];
@@ -303,6 +312,7 @@ class _KomunalkaState extends State<Komunalka>{
    if(c.kind=='meter')lines.add('  '+c.previous+' → '+c.current+' '+c.unit+'; '+description(c));
    else if(c.kind=='quantity')lines.add('  '+description(c));
   }
+  for(final cr in calc.allCredits)lines.add(cr.name+': '+money(-cr.amount));
   for(final a in calc.adjustments)lines.add(a.name+': '+money(a.kopecks));
   if(calc.note.isNotEmpty)lines.add(calc.note);
   lines.add('Итого: '+money(calc.total));return lines.join('\n');
@@ -317,15 +327,12 @@ class _KomunalkaState extends State<Komunalka>{
     icon:const Icon(Symbols.content_copy_rounded),label:const Text('Копировать текст'))]));
  }
  Widget history(BuildContext ctx)=>HistoryPage(ledger:ledger,selectedPeriod:period,onOpen:selectPeriod,onOpenCalculation:(p)=>openPeriodCalculation(ctx,p),actions:const [],onMessage:message,pageKey:pageKeys[1]);
- Widget statistics(BuildContext ctx)=>StatisticsPage(ledger:ledger,actions:pageActions(ctx),onPeriod:(p)=>openPeriodCalculation(ctx,p),pageKey:pageKeys[2]);
+ Widget statistics(BuildContext ctx)=>StatisticsPage(ledger:ledger,actions:pageActions(ctx),onPeriod:(p)=>openPeriodCalculation(ctx,p),pageKey:pageKeys[3]);
  Future<void> finishOnboarding(Ledger next)async{
   if(widget.prefs!=null&&!(await widget.prefs!.setString(storageKey,next.encode())))throw StateError('Не удалось сохранить данные');
   if(mounted)setState((){ledger=next;period=duePeriod();calc=ledger.open(period);onboarding=false;tab=0;unlocked=false;});
  }
- Widget more(BuildContext ctx)=>CashewPage(key:pageKeys[3],title:'Ещё',children:[
-  const SettingsHeader(title:'Управление'),
-  SettingsRow(title:'Услуги и тарифы',subtitle:'Состав начислений и история тарифов',icon:Symbols.category_rounded,onTap:()=>services(ctx)),
-  const SettingsHeader(title:'Приложение'),
+ Widget more(BuildContext ctx)=>CashewPage(key:pageKeys[4],title:'Ещё',children:[
   SettingsRow(title:'Расчётный цикл',subtitle:ledger.cycleDay.toString()+' число',icon:Symbols.calendar_month_rounded,onTap:()=>cycle(ctx)),
   SettingsRow(title:'Настройки',icon:Symbols.settings_rounded,onTap:()=>menu(ctx)),
   SettingsRow(title:'Резервные копии',subtitle:'Экспорт и восстановление',icon:Symbols.backup_rounded,onTap:()=>backup(ctx)),

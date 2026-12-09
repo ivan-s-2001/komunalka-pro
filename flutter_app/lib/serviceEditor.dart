@@ -12,6 +12,7 @@ import 'cashew/tappable.dart';
 import 'cashew/saveBottomButton.dart';
 import 'cashew/openPopup.dart';
 import 'domain.dart';
+import 'expenses.dart';
 import 'ui.dart';
 
 const serviceTemplates=<List<String>>[
@@ -39,14 +40,17 @@ Future<bool?> ask(BuildContext ctx,String title,String description,String yes)=>
  onSubmit:()=>Navigator.of(ctx).pop(true),onCancel:()=>Navigator.of(ctx).pop(false));
 
 class ServicesPage extends StatefulWidget {
- const ServicesPage({super.key,required this.ledger,required this.onChange});
+ const ServicesPage({super.key,required this.ledger,required this.onChange,this.embedded=false,this.pageKey});
  final Ledger ledger;
  final VoidCallback onChange;
+ final bool embedded;
+ final GlobalKey<CashewPageState>? pageKey;
  @override State<ServicesPage> createState()=>_ServicesPageState();
 }
 class _ServicesPageState extends State<ServicesPage>{
  String search='';
- bool dragging=false;
+ bool dragging=false,oneOff=false;
+ final expenseListKey=GlobalKey<ExpenseListState>();
  Ledger get ledger=>widget.ledger;
  String get effective=>duePeriod();
  bool matches(Service s)=>s.name.toLowerCase().contains(search.trim().toLowerCase());
@@ -131,20 +135,22 @@ class _ServicesPageState extends State<ServicesPage>{
   final archived=ledger.services.where((s)=>s.until!=null&&matches(s)).toList();
   final canReorder=search.trim().isEmpty&&active.length>1;
   return Scaffold(
-   floatingActionButton:FloatingActionButton(heroTag:null,tooltip:'Добавить услугу',onPressed:catalog,child:const Icon(Symbols.add_rounded)),
-   body:CashewPage(title:'Услуги и тарифы',backButton:true,allowDismiss:!dragging,scrollToTop:false,
+   floatingActionButton:FloatingActionButton(heroTag:null,tooltip:oneOff?'Добавить расход':'Добавить услугу',onPressed:oneOff?()=>expenseListKey.currentState?.edit():catalog,child:const Icon(Symbols.add_rounded)),
+   body:CashewPage(key:widget.pageKey,title:widget.embedded?'Расходы':'Услуги и тарифы',backButton:!widget.embedded,allowDismiss:!widget.embedded&&!dragging,scrollToTop:false,
     actions:const [],
     children:[
-     TextInput(labelText:'Поиск услуг',icon:Symbols.search_rounded,onChanged:(v)=>setState(()=>search=v)),
+     if(widget.embedded)Padding(padding:const EdgeInsets.fromLTRB(13,0,13,8),child:SegmentedButton<bool>(segments:const [ButtonSegment(value:false,label:Text('Услуги')),ButtonSegment(value:true,label:Text('Разовые'))],selected:{oneOff},onSelectionChanged:(v)=>setState(()=>oneOff=v.first))),
+     if(oneOff)ExpenseList(key:expenseListKey,ledger:ledger,onChange:changed),
+     if(!oneOff)TextInput(labelText:'Поиск услуг',icon:Symbols.search_rounded,onChanged:(v)=>setState(()=>search=v)),
      const SizedBox(height:8),
-     if(active.isEmpty&&archived.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Caption('Услуги не найдены')),
+     if(!oneOff&&active.isEmpty&&archived.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Caption('Услуги не найдены')),
     ],slivers:[
-     if(canReorder)SliverReorderableList(itemCount:active.length,
+     if(!oneOff&&canReorder)SliverReorderableList(itemCount:active.length,
       onReorderStart:(_){HapticFeedback.heavyImpact();setState(()=>dragging=true);},
       onReorderEnd:(_)=>setState(()=>dragging=false),onReorder:(a,b)=>reorder(active,a,b),
       itemBuilder:(ctx,i)=>KeyedSubtree(key:ValueKey(active[i].id),child:entry(active[i],dragIndex:i)))
-     else SliverList(delegate:SliverChildListDelegate([for(final s in active)entry(s)])),
-     if(archived.isNotEmpty)SliverList(delegate:SliverChildListDelegate([const SectionTitle('Архив'),for(final s in archived)entry(s,archived:true)])),
+     else if(!oneOff)SliverList(delegate:SliverChildListDelegate([for(final s in active)entry(s)])),
+     if(!oneOff&&archived.isNotEmpty)SliverList(delegate:SliverChildListDelegate([const SectionTitle('Архив'),for(final s in archived)entry(s,archived:true)])),
      const SliverToBoxAdapter(child:SizedBox(height:80)),
     ]));
  }

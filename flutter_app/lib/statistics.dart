@@ -92,6 +92,10 @@ class _StatisticsPageState extends State<StatisticsPage>{
     cat.sum+=BigInt.from(l.amount!);charges+=BigInt.from(l.amount!);
    }
   }
+  final expenses=widget.ledger.expenses;
+  final spent=expenses.where((e)=>months.contains(periodOf(DateTime.parse(e.date)))).fold(BigInt.zero,(a,e)=>a+BigInt.from(e.amount));
+  final returned=expenses.expand((e)=>e.returns).where((r)=>months.contains(periodOf(DateTime.parse(r.date)))).fold(BigInt.zero,(a,r)=>a+BigInt.from(r.amount));
+  final credits=widget.ledger.periods.values.where((c)=>months.contains(c.period)).expand((c)=>c.credits).fold(BigInt.zero,(a,c)=>a+BigInt.from(c.amount));
   final cats=categories.values.toList()..sort((a,b)=>b.sum.compareTo(a.sum));
   final cat=categories[selected];
   final detail=cat==null?<Charge>[]:[for(final c in complete)if(charge(c,cat.id)!=null)charge(c,cat.id)!];
@@ -138,6 +142,12 @@ class _StatisticsPageState extends State<StatisticsPage>{
     TextFont(text:exactMoney(total),fontSize:35,fontWeight:FontWeight.bold,maxLines:1,autoSizeText:true,minFontSize:18,maxFontSize:35),
     Caption('Итого за период, с корректировками'+(count==0?'':' · В среднем '+exactMoney(total~/BigInt.from(count))+' / мес.')),
    ])),
+   if(spent!=BigInt.zero||returned!=BigInt.zero||credits!=BigInt.zero)...[
+    const SectionTitle('Разовые расходы'),
+    SettingsRow(title:'Расходы',icon:Symbols.construction_rounded,value:exactMoney(spent)),
+    SettingsRow(title:'Возвраты',icon:Symbols.undo_rounded,value:exactMoney(-returned)),
+    SettingsRow(title:'Зачёты',icon:Symbols.receipt_long_rounded,value:exactMoney(-credits)),
+   ],
    if(count==0)const Padding(padding:EdgeInsets.all(24),child:Caption('В выбранном периоде нет завершённых расчётов.'))
    else ...[
     SectionTitle(cat==null?'Динамика квартплаты':cat.name,action:cat==null?null:()=>select(cat.id),icon:Symbols.close_rounded,tooltip:'Все услуги'),
@@ -168,9 +178,9 @@ class _StatisticsPageState extends State<StatisticsPage>{
        TextFont(text:cat?.name??'Начислено',fontSize:11,maxLines:2,textAlign:TextAlign.center),
        TextFont(text:exactMoney(cat?.sum??charges),fontSize:14,fontWeight:FontWeight.bold,maxLines:1,autoSizeText:true,minFontSize:8,maxFontSize:14),
       ]))),
-     if(adjusted)const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:4),child:Caption('Мелкие услуги увеличены до 25% круга. Углы не пропорциональны суммам.')),
+     if(adjusted)const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:4),child:Caption('Размеры секторов скорректированы')),
     ],
-    const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:8),child:Caption('Суммы и проценты фактические, без корректировок. Нажмите на сектор или строку.')),
+    const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:8),child:Caption('Без корректировок')),
     for(final c in cats)...[
      LedgerRow(leading:ServiceGlyph(icon:c.icon,color:c.color),title:c.name,
       subtitle:charges==BigInt.zero?'0%':NumberFormat('0.#','ru_RU').format(c.sum.toDouble()/charges.toDouble()*100)+'%',

@@ -51,6 +51,7 @@ String historyMoney(int? value)=>value==null?'—':exactMoney(BigInt.from(value)
 String historyReport(Calculation c)=>[
  'Квартплата за '+monthName(c.period),dateLabel(c.start)+' — '+dateLabel(c.end),
  for(final l in c.lines)l.name+': '+historyMoney(l.amount),
+ for(final cr in c.allCredits)cr.name+': '+historyMoney(-cr.amount),
  for(final a in c.adjustments)a.name+': '+historyMoney(a.kopecks),
  if(c.note.isNotEmpty)c.note,
  (c.complete?'Итого: ':'Предварительный итог: ')+historyMoney(c.total),

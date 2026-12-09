@@ -205,6 +205,7 @@ class CashewNav extends StatelessWidget{
   selectedIndex:index,onDestinationSelected:onSelect,destinations:const [
    NavigationDestination(icon:Icon(Symbols.home_rounded,size:25),label:'Главная',tooltip:''),
    NavigationDestination(icon:Icon(Symbols.receipt_long_rounded,size:25),label:'История',tooltip:''),
+   NavigationDestination(icon:Icon(Symbols.category_rounded,size:25),label:'Расходы',tooltip:''),
    NavigationDestination(icon:Icon(Symbols.bar_chart_rounded,size:25),label:'Аналитика',tooltip:''),
    NavigationDestination(icon:Icon(Symbols.more_horiz_rounded,size:25),label:'Ещё',tooltip:'')]));
 }
