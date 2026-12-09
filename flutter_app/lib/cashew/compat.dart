@@ -41,6 +41,7 @@ Color getColor(BuildContext context, String name) {
   final light = theme.brightness == Brightness.light;
   final seed = Color(appStateSettings['accentColor'] as int? ?? 0xff1b447a);
   switch (name) {
+    case 'shadowColorLight': return light ? const Color(0x2d5a5a5a) : Colors.transparent;
     case 'black': return light ? Colors.black : Colors.white;
     case 'white': return light ? Colors.white : Colors.black;
     case 'textLight': return (light ? Colors.black : Colors.white).withOpacity(light ? .7 : .65);
@@ -59,3 +60,5 @@ Color getColor(BuildContext context, String name) {
 // Layout adapter for the three-section utility shell.
 double getWidthNavigationSidebar(BuildContext context) => MediaQuery.sizeOf(context).width >= 850 ? 80 : 0;
 bool enableDoubleColumn(BuildContext context) => MediaQuery.sizeOf(context).width >= 1000;
+
+List<BoxShadow> boxShadowGeneral(BuildContext context) => appStateSettings['disableShadows']==true ? [] : [BoxShadow(color:getColor(context,'shadowColorLight').withAlpha(30),blurRadius:20,spreadRadius:8)];

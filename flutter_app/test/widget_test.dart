@@ -18,4 +18,21 @@ void main(){
   expect(find.text('Пока нет расчётов'),findsOneWidget);
   expect(tester.takeException(),isNull);
  });
+
+ testWidgets('Cashew page keeps scroll and back returns to main tab', (tester) async{
+  tester.view.physicalSize=const Size(390,844);
+  tester.view.devicePixelRatio=1;
+  addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(Komunalka(ledger:Ledger.empty()));
+  await tester.pumpAndSettle();
+  await tester.drag(find.byType(CustomScrollView).first,const Offset(0,-300));await tester.pumpAndSettle();
+  final scroll= tester.widget<CustomScrollView>(find.byType(CustomScrollView).first).controller!;
+  final offset=scroll.offset;
+  expect(offset,greaterThan(0));
+  await tester.tap(find.widgetWithText(NavigationDestination,'История'));await tester.pumpAndSettle();
+  await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+  expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,0);
+  expect(scroll.offset,closeTo(offset,1));
+  expect(tester.takeException(),isNull);
+ });
 }

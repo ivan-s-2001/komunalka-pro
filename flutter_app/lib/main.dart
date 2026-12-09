@@ -9,6 +9,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'cashew/compat.dart';
 import 'cashew/pageFramework.dart';
+import 'cashew/openPopup.dart';
 import 'cashew/fadeIndexedStack.dart';
 import 'cashew/textWidgets.dart';
 import 'cashew/animatedExpanded.dart';
@@ -122,9 +123,9 @@ class _KomunalkaState extends State<Komunalka>{
   final ok=await confirm(ctx,'Редактировать историю?','Соседние периоды не будут автоматически пересчитаны.');
   if(ok==true&&mounted)setState(()=>unlocked=true);
  }
- Future<bool?> confirm(BuildContext ctx,String title,String body)=>cashewSheet<bool>(ctx,title,(s)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-  TextFont(text:body,fontSize:15,maxLines:8),const SizedBox(height:16),Primary('Подтвердить',()=>Navigator.pop(s,true)),
-  TextButton(onPressed:()=>Navigator.pop(s,false),child:const Text('Отмена'))]));
+ Future<bool?> confirm(BuildContext ctx,String title,String body)=>openPopup<bool>(ctx,
+  title:title,description:body,onCancelLabel:'Отмена',onSubmitLabel:'Подтвердить',
+  onCancel:()=>Navigator.of(ctx).pop(false),onSubmit:()=>Navigator.of(ctx).pop(true));
  Future<void> monthPicker(BuildContext ctx)async{
   int year=int.parse(period.substring(0,4));
   await cashewSheet(ctx,'Расчётный период',(s)=>StatefulBuilder(builder:(s,local)=>Column(children:[
