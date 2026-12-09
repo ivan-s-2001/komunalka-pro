@@ -15,7 +15,7 @@ class HomeMonthCard extends StatelessWidget{
  final VoidCallback onCalendar,onDetails;
  void step(int n){try{final p=shiftPeriod(calc.period,n);if(p!='9999-12')onSelect(p);}on FormatException{}}
  @override Widget build(BuildContext context){
-  final complete=calc.complete;
+  final complete=calc.calculated;
   final scheme=Theme.of(context).colorScheme;
   final background=dynamicPastel(context,scheme.secondaryContainer,amountLight:.25,amountDark:.4);
   final month=Row(children:[
@@ -51,7 +51,7 @@ class HomeTrend extends StatelessWidget{
  @override Widget build(BuildContext context){
   final months=<String>[];
   for(int i=5;i>=0;i--){try{months.add(shiftPeriod(period,-i));}on FormatException{}}
-  final values=[for(final p in months)ledger.periods[p]?.complete==true?ledger.periods[p]!.total:null];
+  final values=[for(final p in months)ledger.periods[p]?.calculated==true?ledger.periods[p]!.total:null];
   final known=values.whereType<int>().toList();
   final max=known.fold<int>(1,(a,b)=>a>b?a:b);
   final scheme=Theme.of(context).colorScheme;

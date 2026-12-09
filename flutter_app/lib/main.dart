@@ -147,12 +147,12 @@ class _KomunalkaState extends State<Komunalka>{
   await Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>StatefulBuilder(builder:(route,local){
    Future<void> refresh(Future<void> Function() action)async{await action();if(route.mounted)local((){});}
    final page=CashewPage(title:monthName(period),backButton:true,allowDismiss:true,actions:[
-    IconButton(tooltip:'Поделиться расчётом',onPressed:calc.complete?()=>report(route):null,icon:const Icon(Symbols.share_rounded)),
+    IconButton(tooltip:'Поделиться расчётом',onPressed:calc.calculated?()=>report(route):null,icon:const Icon(Symbols.share_rounded)),
    ],children:[
     Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      Caption(dateLabel(calc.start)+' — '+dateLabel(calc.end)),
      TextFont(text:money(calc.total),fontSize:29,fontWeight:FontWeight.bold),
-     if(!calc.complete)const Caption('Черновик'),
+     if(!calc.calculated)const Caption('Черновик'),
     ])),
     if(!editable)SettingsRow(title:'Исторический расчёт',subtitle:'Изменения требуют подтверждения',icon:Symbols.lock_rounded,onTap:()=>refresh(()=>unlock(route))),
     SectionTitle('Начисления',action:calc.lines.any((c)=>c.kind=='meter')?()=>refresh(()=>readings(route)):null,tooltip:'Ввести показания'),
@@ -318,7 +318,7 @@ class _KomunalkaState extends State<Komunalka>{
   lines.add('Итого: '+money(calc.total));return lines.join('\n');
  }
  Future<void> report(BuildContext ctx)async{
-  if(!calc.complete)return;final text=reportText();
+  if(!calc.calculated)return;final text=reportText();
   await cashewSheet(ctx,'Поделиться расчётом',(s)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
    Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:getColor(s,'lightDarkAccentHeavyLight'),borderRadius:BorderRadius.circular(15)),
     child:TextFont(text:text,fontSize:15,selectableText:true)),
@@ -356,9 +356,9 @@ class _KomunalkaState extends State<Komunalka>{
  }
  Future<void> backup(BuildContext ctx)async{
   await cashewSheet(ctx,'Резервные копии',(s)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   const Caption('Все данные хранятся на устройстве. Поддерживаются JSON-копии предыдущей веб-версии (v1/v2) и этой версии (v3).'),
+   const Caption('Все данные хранятся на устройстве. Поддерживаются JSON-копии v1–v4.'),
    const SizedBox(height:14),Primary('Экспорт JSON',()async{
-    try{await Share.shareXFiles([XFile.fromData(utf8.encode(ledger.encode()),mimeType:'application/json')],fileNameOverrides:['kvartplata-backup-v3.json']);}
+    try{await Share.shareXFiles([XFile.fromData(utf8.encode(ledger.encode()),mimeType:'application/json')],fileNameOverrides:['kvartplata-backup-v4.json']);}
     catch(e){message('Не удалось экспортировать копию: '+e.toString());}
    },icon:Symbols.download_rounded),
    const SizedBox(height:8),Primary('Восстановить из JSON',(){Navigator.pop(s);restore(ctx);},icon:Symbols.upload_rounded),

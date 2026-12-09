@@ -178,6 +178,7 @@ class Calculation {
   bool get paymentChanged=>paidAmount!=null&&!paid;
   void markPaid(DateTime date){if(!complete)throw StateError('Расчёт не завершён');paidAmount=total;paidOn=date.toIso8601String();}
   void clearPayment(){paidAmount=null;paidOn=null;}
+  bool get calculated=>complete&&previewCredits.isEmpty;
   bool get complete=>lines.isNotEmpty&&lines.every((x)=>x.amount!=null)&&knownTotal!=null;
   bool get hasInput=>adjustments.isNotEmpty||credits.isNotEmpty||note.isNotEmpty||lines.any((x)=>x.current.isNotEmpty)||complete;
   int? get knownTotal {
@@ -200,7 +201,7 @@ class Calculation {
     final paymentDay=j['paymentDay'] as int?,paidAmount=j['paidAmount'] as int?,paidOn=j['paidOn'] as String?;
     if((paymentDay!=null&&(paymentDay<1||paymentDay>31))||(paidAmount!=null&&(paidAmount<0||paidAmount>maxSafe))||
        ((paidAmount==null)!=(paidOn==null))||(paidOn!=null&&DateTime.tryParse(paidOn)==null))throw const FormatException('Некорректная оплата');
-    return Calculation(p,day,lines,paymentDay:paymentDay,paidAmount:paidAmount,paidOn:paidOn,creditsFinalized:j['creditsFinalized'] as bool? ?? lines.every((x)=>x.amount!=null),credits:(j['credits'] as List? ?? []).map((v)=>ExpenseCredit.fromJson(mapOf(v))).toList(),adjustments:(j['adjustments'] as List).map((e)=>Adjustment.fromJson(mapOf(e))).toList(),note:stringOf(j['note']));
+    return Calculation(p,day,lines,paymentDay:paymentDay,paidAmount:paidAmount,paidOn:paidOn,creditsFinalized:j['creditsFinalized'] as bool? ?? (lines.isNotEmpty&&lines.every((x)=>x.amount!=null)),credits:(j['credits'] as List? ?? []).map((v)=>ExpenseCredit.fromJson(mapOf(v))).toList(),adjustments:(j['adjustments'] as List).map((e)=>Adjustment.fromJson(mapOf(e))).toList(),note:stringOf(j['note']));
   }
 }
 class Ledger {
@@ -235,27 +236,44 @@ class Ledger {
   }
   int credited(String id)=>periods.values.expand((c)=>c.credits).where((c)=>c.expenseId==id).fold(0,(a,c)=>a+c.amount);
   int remaining(Expense e)=>math.max(0,e.approved-e.returned-credited(e.id));
+  List<ExpenseCredit> allocateCredits(String period,Map<String,int> base,List<ExpenseCredit> existing,Map<String,int> remainingById){
+    final capacity=Map<String,int>.of(base);
+    for(final cr in existing){capacity[cr.serviceId]=math.max(0,(capacity[cr.serviceId]??0)-cr.amount);}
+    final result=<ExpenseCredit>[];
+    for(final e in expenses){
+      if(existing.any((x)=>x.expenseId==e.id))continue;
+      final amount=math.min(remainingById[e.id]??0,math.min(capacity[e.serviceId]??0,e.requested(period,base[e.serviceId]??0)));
+      if(amount<=0)continue;
+      result.add(ExpenseCredit(e.id,e.serviceId,e.name,amount));
+      capacity[e.serviceId]=(capacity[e.serviceId]??0)-amount;
+      remainingById[e.id]=(remainingById[e.id]??0)-amount;
+    }
+    return result;
+  }
   void refreshCredits(){
     final remainingById={for(final e in expenses)e.id:remaining(e)};
-    final sorted=periods.values.toList()..sort((a,b)=>a.period.compareTo(b.period));
-    for(final c in sorted){
-      c.previewCredits=[];
-      if(c.creditsFinalized)continue;
-      final capacity={for(final line in c.lines)line.id:line.amount??0};
-      for(final cr in c.credits){capacity[cr.serviceId]=math.max(0,(capacity[cr.serviceId]??0)-cr.amount);}
-      for(final e in expenses){
-        if(c.credits.any((x)=>x.expenseId==e.id))continue;
-        final base=c.lines.where((l)=>l.id==e.serviceId).map((l)=>l.amount??0).fold(0,(a,b)=>a+b);
-        final amount=math.min(remainingById[e.id]??0,math.min(capacity[e.serviceId]??0,e.requested(c.period,base)));
-        if(amount<=0)continue;
-        c.previewCredits.add(ExpenseCredit(e.id,e.serviceId,e.name,amount));
-        capacity[e.serviceId]=(capacity[e.serviceId]??0)-amount;
-        // Reserve only in the forecast, never in the actual outstanding balance.
-        remainingById[e.id]=(remainingById[e.id]??0)-amount;
-      }
+    for(final c in periods.values){
+      c.previewCredits=c.creditsFinalized?[]:allocateCredits(c.period,{for(final line in c.lines)line.id:line.amount??0},c.credits,Map.of(remainingById));
     }
   }
+  Map<String,List<ExpenseCredit>> forecastCredits(String start,{int months=120}){
+    final result=<String,List<ExpenseCredit>>{};
+    final remainingById={for(final e in expenses)e.id:remaining(e)};
+    for(var i=0;i<months;i++){
+      if(remainingById.values.every((v)=>v==0))break;
+      String p;
+      try{p=shiftPeriod(start,i);}on FormatException{break;}
+      if(p=='9999-12')break;
+      final c=periods[p];
+      if(c?.creditsFinalized==true)continue;
+      final base=c==null?{for(final s in services.where((x)=>x.activeAt(p)&&x.kind=='fixed'))s.id:scaled(s.rateAt(p),2)??0}:{for(final l in c.lines)l.id:l.amount??0};
+      final credits=allocateCredits(p,base,c?.credits??[],remainingById);
+      if(credits.isNotEmpty)result[p]=credits;
+    }
+    return result;
+  }
   void commitCredits(Calculation c){
+    if(!c.complete){refreshCredits();return;}
     final capacity={for(final line in c.lines)line.id:line.amount??0};
     final kept=<ExpenseCredit>[];
     for(final cr in c.credits){
@@ -272,16 +290,19 @@ class Ledger {
     if(e.approved<credited(e.id)+e.returned)throw StateError('Компенсация меньше проведённых зачётов');
     if(i<0){expenses.add(e);}else{expenses[i]=e;}
     final c=periods[recalculatePeriod];
-    if(c!=null&&c.period.compareTo(e.start)>=0)c.creditsFinalized=false;
+    if(e.status=='approved'&&e.method!='direct'){
+      if(c!=null&&c.period.compareTo(e.start)>=0)c.creditsFinalized=false;
+      final first=periods[e.start];if(first!=null)first.creditsFinalized=false;
+    }
     refreshCredits();
   }
-  Map<String,dynamic> toJson()=>{'version':3,'cycleDay':cycleDay,'paymentDay':paymentDay,'theme':theme,'accent':accent,'numberAnimation':numberAnimation,'compactHeaders':compactHeaders,'closeHaptics':closeHaptics,'showHomeMeters':showHomeMeters,'showHomeCharges':showHomeCharges,'showHomeGraph':showHomeGraph,
+  Map<String,dynamic> toJson()=>{'version':4,'cycleDay':cycleDay,'paymentDay':paymentDay,'theme':theme,'accent':accent,'numberAnimation':numberAnimation,'compactHeaders':compactHeaders,'closeHaptics':closeHaptics,'showHomeMeters':showHomeMeters,'showHomeCharges':showHomeCharges,'showHomeGraph':showHomeGraph,
     'expenses':expenses.map((e)=>e.toJson()).toList(),'services':services.map((e)=>e.toJson()).toList(),'periods':periods.map((k,v)=>MapEntry(k,v.toJson()))};
   String encode()=>jsonEncode(toJson());
   factory Ledger.decode(String data) {
     final j=mapOf(jsonDecode(data));
     if(j['version']==1||j['version']==2)return Ledger.legacy(j);
-    if(j['version']!=3)throw const FormatException('Неизвестная версия копии');
+    if(j['version']!=3&&j['version']!=4)throw const FormatException('Неизвестная версия копии');
     final l=Ledger(expenses:(j['expenses'] as List? ?? []).map((v)=>Expense.fromJson(mapOf(v))).toList(),services:(j['services'] as List).map((e)=>Service.fromJson(mapOf(e))).toList(),
       periods:mapOf(j['periods']).map((k,v)=>MapEntry(k,Calculation.fromJson(mapOf(v)))),
       cycleDay:j['cycleDay'] as int,paymentDay:j['paymentDay'] as int?,theme:stringOf(j['theme']),accent:j['accent'] as int,numberAnimation:j['numberAnimation'] as bool? ?? true,compactHeaders:j['compactHeaders'] as bool? ?? false,closeHaptics:j['closeHaptics'] as bool? ?? true,showHomeMeters:j['showHomeMeters'] as bool? ?? true,showHomeCharges:j['showHomeCharges'] as bool? ?? true,showHomeGraph:j['showHomeGraph'] as bool? ?? true);

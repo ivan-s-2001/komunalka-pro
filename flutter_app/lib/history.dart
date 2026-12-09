@@ -19,7 +19,7 @@ class HistoryFilters {
  final String status;
  final String? service;
  bool get active=>status!='all'||service!=null;
- bool matches(Calculation c)=>c.hasInput&&(status=='all'||(status=='complete')==c.complete)&&(service==null||c.lines.any((l)=>l.id==service));
+ bool matches(Calculation c)=>c.hasInput&&(status=='all'||(status=='complete')==c.calculated)&&(service==null||c.lines.any((l)=>l.id==service));
 }
 Map<String,String> historicalServices(Ledger l)=>{for(final c in l.periods.values)for(final line in c.lines)line.id:line.name};
 String statusName(String status)=>status=='complete'?'Завершённые':status=='draft'?'Черновики':'Все расчёты';
@@ -54,7 +54,7 @@ String historyReport(Calculation c)=>[
  for(final cr in c.allCredits)cr.name+': '+historyMoney(-cr.amount),
  for(final a in c.adjustments)a.name+': '+historyMoney(a.kopecks),
  if(c.note.isNotEmpty)c.note,
- (c.complete?'Итого: ':'Предварительный итог: ')+historyMoney(c.total),
+ (c.calculated?'Итого: ':'Предварительный итог: ')+historyMoney(c.total),
 ].join('\n');
 
 class HistoryPage extends StatefulWidget{
@@ -139,9 +139,9 @@ class HistoryEntry extends StatelessWidget{
   final title=showYear?monthName(c.period):monthNames[int.parse(c.period.substring(5))-1];
   return LedgerRow(leading:Container(width:40,height:40,decoration:BoxDecoration(
    color:Theme.of(context).colorScheme.secondaryContainer.withOpacity(.65),borderRadius:BorderRadius.circular(12)),
-   child:Icon(c.complete?Symbols.calendar_month_rounded:Symbols.edit_note_rounded,size:22,color:Theme.of(context).colorScheme.onSecondaryContainer)),
+   child:Icon(c.calculated?Symbols.calendar_month_rounded:Symbols.edit_note_rounded,size:22,color:Theme.of(context).colorScheme.onSecondaryContainer)),
    title:title,subtitle:dateLabel(c.start)+' — '+dateLabel(c.end),
-   trailingSubtitle:c.complete?'':'Черновик',
+   trailingSubtitle:c.calculated?'':'Черновик',
    value:historyMoney(c.total),onTap:onTap,onLongPress:onLongPress);
  }
 }
@@ -166,10 +166,14 @@ class HistoryDetail extends StatelessWidget{
     Caption(dateLabel(c.start)+' — '+dateLabel(c.end)),
     const SizedBox(height:8),
     TextFont(text:historyMoney(c.total),fontSize:32,fontWeight:FontWeight.bold,autoSizeText:true,minFontSize:16,maxFontSize:32,maxLines:1),
-    Caption(calculationStatus(c)),
+    if(!c.calculated)const Caption('Черновик'),
    ])),
    const SectionTitle('Начисления'),
    for(final l in c.lines)ChargeRow(line:l,subtitle:chargeSummary(l),value:historyMoney(l.amount)),
+   if(c.allCredits.isNotEmpty)...[
+    const SectionTitle('Компенсации'),
+    for(final cr in c.allCredits)SettingsRow(title:cr.name,icon:Symbols.construction_rounded,value:historyMoney(-cr.amount)),
+   ],
    if(c.adjustments.isNotEmpty)...[
     const SectionTitle('Корректировки'),
     for(final a in c.adjustments)SettingsRow(title:a.name,icon:Symbols.receipt_long_rounded,value:historyMoney(a.kopecks)),
@@ -193,7 +197,7 @@ class _HistorySearchState extends State<HistorySearch>{
  @override Widget build(BuildContext context){
   final q=query.trim().toLowerCase();
   final results=widget.ledger.periods.values.where((c)=>filters.matches(c)&&(q.isEmpty||
-   [monthName(c.period),c.period,c.note,historyMoney(c.total),for(final l in c.lines)l.name,for(final a in c.adjustments)a.name].any((s)=>s.toLowerCase().contains(q)))).toList()
+   [monthName(c.period),c.period,c.note,historyMoney(c.total),for(final l in c.lines)l.name,for(final cr in c.allCredits)cr.name,for(final a in c.adjustments)a.name].any((s)=>s.toLowerCase().contains(q)))).toList()
    ..sort((a,b)=>b.period.compareTo(a.period));
   return Scaffold(body:CashewPage(title:'Поиск расчётов',backButton:true,allowDismiss:true,
    actions:[IconButton(tooltip:'Фильтры',isSelected:filters.active,onPressed:()async{

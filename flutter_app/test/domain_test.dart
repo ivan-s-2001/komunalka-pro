@@ -6,13 +6,20 @@ void main(){
   final e=Expense(id:'repair',name:'Ремонт',date:'2026-12-09',amount:1000000,approved:1000000,status:'approved',serviceId:'rent',start:'2026-12',parameter:400000);
   l.putExpense(e);
   final a=l.open('2026-12'),b=l.open('2027-01'),c=l.open('2027-02');
-  expect(a.total,800000);expect(l.remaining(e),1000000);expect(c.total,1000000);
+  expect(a.total,800000);expect(l.remaining(e),1000000);expect(c.total,800000);
+  expect(l.forecastCredits('2026-12').values.map((v)=>v.single.amount).toList(),[400000,400000,200000]);
+  expect(l.periods.length,3);
   l.commitCredits(a);expect(l.remaining(e),600000);
   l.commitCredits(a);expect(l.remaining(e),600000);
   l.commitCredits(b);expect(c.total,1000000);
   l.commitCredits(c);expect(l.remaining(e),0);
   final restored=Ledger.decode(l.encode());expect(restored.remaining(restored.expenses.single),0);
   expect(restored.open('2027-03').total,1200000);
+ });
+ test('forecast does not create records and respects changed tariff',(){
+  final l=Ledger.empty();l.services.removeWhere((s)=>s.id!='rent');l.services.first.rates.addAll({'2026-12':'12000','2027-01':'14000'});
+  final e=Expense(id:'repair',name:'Ремонт',date:'2026-12-09',amount:2000000,approved:2000000,status:'approved',serviceId:'rent',start:'2026-12',method:'target',parameter:500000);
+  l.putExpense(e);final f=l.forecastCredits('2026-12');expect(f.values.map((v)=>v.single.amount).toList(),[700000,900000,400000]);expect(l.periods,isEmpty);expect(l.remaining(e),2000000);
  });
  test('credit strategies use actual monthly charge',(){
   Expense e(String method,int p)=>Expense(id:'e',name:'Ремонт',date:'2026-12-09',amount:3000000,approved:3000000,status:'approved',method:method,serviceId:'rent',start:'2026-12',parameter:p);

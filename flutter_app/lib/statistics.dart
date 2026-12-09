@@ -53,7 +53,7 @@ class _StatisticsPageState extends State<StatisticsPage>{
  bool bars=true;
  bool balancedPie=true;
  String get latest{
-  final keys=widget.ledger.periods.values.where((c)=>c.complete).map((c)=>c.period).toList()..sort();
+  final keys=widget.ledger.periods.values.where((c)=>c.calculated).map((c)=>c.period).toList()..sort();
   return keys.isEmpty?duePeriod():keys.last;
  }
  List<String> get periods{
@@ -65,14 +65,14 @@ class _StatisticsPageState extends State<StatisticsPage>{
  }
  void select(String? id){setState((){selected=selected==id?null:id;mode='cost';});}
  Charge? charge(Calculation? c,String id){
-  if(c==null||!c.complete)return null;
+  if(c==null||!c.calculated)return null;
   for(final line in c.lines){if(line.id==id)return line;}
   return null;
  }
  String shortLabel(String p)=>shortMonths[int.parse(p.substring(5))-1];
  String label(String p)=>shortLabel(p)+' '+p.substring(2,4);
  Future<void> periodPicker()async{
-  final keys=widget.ledger.periods.values.where((c)=>c.complete).map((c)=>c.period).toList()..sort((a,b)=>b.compareTo(a));
+  final keys=widget.ledger.periods.values.where((c)=>c.calculated).map((c)=>c.period).toList()..sort((a,b)=>b.compareTo(a));
   final result=await cashewSheet<String>(context,'Последний месяц',(ctx)=>Column(children:[
    for(final p in keys)SettingsRow(title:monthName(p),icon:Symbols.calendar_month_rounded,
     onTap:()=>Navigator.pop(ctx,p),value:p==(end??latest)?'Выбран':null),
@@ -81,7 +81,7 @@ class _StatisticsPageState extends State<StatisticsPage>{
  }
  @override Widget build(BuildContext context){
   final months=periods;
-  final complete=months.map((p)=>widget.ledger.periods[p]).map((c)=>c?.complete==true?c:null).toList();
+  final complete=months.map((p)=>widget.ledger.periods[p]).map((c)=>c?.calculated==true?c:null).toList();
   final categories=<String,StatCategory>{};
   var total=BigInt.zero,charges=BigInt.zero;
   int count=0;
@@ -136,7 +136,7 @@ class _StatisticsPageState extends State<StatisticsPage>{
     SegmentedButton<int>(segments:const [ButtonSegment(value:3,label:Text('3 мес.')),ButtonSegment(value:6,label:Text('6 мес.')),ButtonSegment(value:12,label:Text('Год'))],
       selected:{length},onSelectionChanged:(v)=>setState(()=>length=v.first)),
     const SizedBox(height:8),
-    Tappable(color:Colors.transparent,borderRadius:12,onTap:count>0||widget.ledger.periods.values.any((c)=>c.complete)?periodPicker:null,child:Padding(padding:const EdgeInsets.symmetric(vertical:10),
+    Tappable(color:Colors.transparent,borderRadius:12,onTap:count>0||widget.ledger.periods.values.any((c)=>c.calculated)?periodPicker:null,child:Padding(padding:const EdgeInsets.symmetric(vertical:10),
      child:Row(children:[Expanded(child:Caption(monthName(months.first)+' — '+monthName(months.last))),const Icon(Symbols.calendar_month_rounded,size:20)]))),
     const SizedBox(height:8),Caption('Завершено '+count.toString()+' из '+months.length.toString()+' расчётов'),
     TextFont(text:exactMoney(total),fontSize:35,fontWeight:FontWeight.bold,maxLines:1,autoSizeText:true,minFontSize:18,maxFontSize:35),
