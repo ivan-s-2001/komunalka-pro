@@ -2,7 +2,32 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komunalka_flutter/main.dart';
 import 'package:komunalka_flutter/domain.dart';
+import 'package:komunalka_flutter/homeDashboard.dart';
 void main(){
+ testWidgets('compact dashboard keeps compensation and trend visible, full calculation has all charges',(t)async{
+  t.view.physicalSize=const Size(390,844);t.view.devicePixelRatio=1;
+  addTearDown(t.view.resetPhysicalSize);addTearDown(t.view.resetDevicePixelRatio);
+  final l=Ledger.empty();l.services.removeWhere((s)=>s.id!='rent');
+  final p=duePeriod();l.services.first.rates[p]='12000';
+  for(var i=0;i<7;i++){l.services.add(Service(id:'extra-'+i.toString(),name:'Услуга '+i.toString(),kind:'fixed',unit:'мес.',icon:'category',color:0xff7086ae,start:p,rates:{p:'100'}));}
+  l.putExpense(Expense(id:'r',name:'Ремонт',date:DateTime.now().toIso8601String(),amount:3000000,approved:3000000,status:'approved',serviceId:'rent',start:p,parameter:400000));
+  await t.pumpWidget(Komunalka(ledger:l));await t.pumpAndSettle();
+  expect(find.text('Ещё 5 услуг'),findsOneWidget);
+  expect(find.text('Ремонт'),findsOneWidget);
+  expect(find.byType(HomeTrend),findsOneWidget);
+  expect(t.getBottomRight(find.byType(HomeTrend)).dy,lessThanOrEqualTo(t.getTopLeft(find.byType(NavigationBar)).dy));
+  await t.tap(find.text('Ещё 5 услуг'));await t.pumpAndSettle();
+  await t.scrollUntilVisible(find.text('Услуга 6'),150,scrollable:find.byType(Scrollable).first);
+  expect(find.text('Услуга 6'),findsOneWidget);
+  await t.binding.handlePopRoute();await t.pumpAndSettle();
+  await t.tap(find.widgetWithText(NavigationDestination,'Расходы'));await t.pumpAndSettle();
+  await t.ensureVisible(find.text('Разовые'));await t.tap(find.text('Разовые'));await t.pumpAndSettle();
+  expect(find.text('Ремонт'),findsOneWidget);
+  expect(find.text('Остаток компенсаций'),findsOneWidget);
+  expect(l.remaining(l.expenses.single),3000000);
+  expect(t.takeException(),isNull);
+ });
+
  testWidgets('native home, tabs and readings sheet render', (tester) async{
   tester.view.physicalSize=const Size(390,844);
   tester.view.devicePixelRatio=1;

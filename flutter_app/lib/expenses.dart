@@ -7,7 +7,7 @@ import 'cashew/textWidgets.dart';
 import 'cashew/categoryIcon.dart';
 import 'cashew/saveBottomButton.dart';
 import 'serviceAppearance.dart';
-import 'serviceEditor.dart' show iconLabels;
+import 'serviceEditor.dart' show iconLabels,ask;
 import 'domain.dart';
 import 'periodPicker.dart';
 import 'ui.dart';
@@ -62,6 +62,10 @@ class _ExpenseEditorState extends State<ExpenseEditor>{
  late final values=<String,String>{'fixed':'','target':'','percent':'','parts':'',if(old!=null)old!.method:old!.method=='parts'?old!.parameter.toString():decimal(old!.parameter,2)};
  late final schedule=Map<String,int>.of(old?.schedule??{});
  String? error;
+ bool allowPop=false,closing=false;
+ bool get dirty=>name!=(old?.name??'')||amount!=(old==null?'':decimal(old!.amount,2))||icon!=(old?.icon??'repair')||color!=(old?.color??0xffb78952)||status!=(old?.status??'none')||note!=(old?.note??'')||old!=null&&(date.toIso8601String()!=old!.date||method!=old!.method||service!=old!.serviceId||start!=old!.start||approval!=old!.approved||parameter!=old!.parameter||schedule.toString()!=old!.schedule.toString());
+ void finish(Expense? result){if(!mounted)return;setState(()=>allowPop=true);WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)Navigator.pop(context,result);});}
+ Future<void> back()async{if(closing)return;if(!dirty){finish(null);return;}closing=true;final ok=await ask(context,'Отменить изменения?','Несохранённые изменения будут потеряны.','Отменить');closing=false;if(ok==true&&mounted)finish(null);}
  int get minimum=>old==null?0:widget.ledger.credited(old!.id)+old!.returned;
  int? get costValue=>scaled(amount,2);
  int? get approval=>status!='approved'?0:partial?scaled(approved,2):costValue;
@@ -87,14 +91,14 @@ class _ExpenseEditorState extends State<ExpenseEditor>{
     (status=='approved'&&(b<=0||p==null||p<0||(method=='percent'&&(p<=0||p>10000))||(method=='parts'&&(p<=0||p>120))||(method=='fixed'&&p==0)||(method=='custom'&&schedule.values.every((v)=>v==0))||(method!='direct'&&service.isEmpty)))){
    setState(()=>error='Проверьте сумму и условия');return;
   }
-  Navigator.pop(context,Expense(id:old?.id??'expense-'+DateTime.now().microsecondsSinceEpoch.toString(),name:name.trim(),date:date.toIso8601String(),amount:a,icon:icon,color:color,status:status,approved:b,method:method,serviceId:service,start:start,parameter:p??0,paused:old?.paused??false,note:note.trim(),returns:List.of(old?.returns??[]),schedule:Map.of(schedule)));
+  finish(Expense(id:old?.id??'expense-'+DateTime.now().microsecondsSinceEpoch.toString(),name:name.trim(),date:date.toIso8601String(),amount:a,icon:icon,color:color,status:status,approved:b,method:method,serviceId:service,start:start,parameter:p??0,paused:old?.paused??false,note:note.trim(),returns:List.of(old?.returns??[]),schedule:Map.of(schedule)));
  }
  @override Widget build(BuildContext context){
   final choices=widget.ledger.services.where((s)=>s.until==null||s.id==service).toList();
-  return Scaffold(body:CashewPage(title:old==null?'Новый расход':'Редактировать',backButton:true,footer:SaveBottomButton(label:'Сохранить',onTap:save),children:[
+  return PopScope<Expense>(canPop:allowPop||!dirty,onPopInvokedWithResult:(didPop,_) {if(!didPop)back();},child:Scaffold(body:CashewPage(title:old==null?'Новый расход':'Редактировать',backButton:true,onBack:back,allowDismiss:true,onDismiss:back,footer:SaveBottomButton(label:'Сохранить',onTap:save),children:[
    Center(child:CategoryIcon(icon:serviceIcon(icon),color:Color(color),size:50,sizePadding:30,onTap:chooseIcon)),
    ServiceColorStrip(color:color,themeColor:widget.ledger.accent,icon:icon,onChanged:(v)=>setState(()=>color=v)),
-   TextInput(labelText:'Название',initialValue:name,onChanged:(v)=>name=v),
+   TextInput(labelText:'Название',initialValue:name,onChanged:(v)=>setState(()=>name=v)),
    Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:NumericField(label:'Сумма',value:amount,onChanged:(v)=>setState(()=>amount=v))),
    SettingsRow(title:'Дата',icon:Symbols.calendar_month_rounded,value:dateLabel(date),onTap:chooseDate),
    Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -103,14 +107,14 @@ class _ExpenseEditorState extends State<ExpenseEditor>{
      onChanged:minimum>0?null:(v)=>setState(()=>status=v!)),
     if(status=='approved')...[
      SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Частичная'),value:partial,onChanged:(v)=>setState(()=>partial=v)),
-     if(partial)NumericField(label:'Сумма компенсации',value:approved,onChanged:(v)=>approved=v),
+     if(partial)NumericField(label:'Сумма компенсации',value:approved,onChanged:(v)=>setState(()=>approved=v)),
      const SizedBox(height:12),
      DropdownButtonFormField<String>(value:method,isExpanded:true,decoration:const InputDecoration(labelText:'Способ'),items:[for(final e in expenseMethods.entries)DropdownMenuItem(value:e.key,child:Text(e.value))],onChanged:(v)=>setState(()=>method=v!)),
      if(method!='direct')...[
       const SizedBox(height:12),
       DropdownButtonFormField<String>(value:choices.any((s)=>s.id==service)?service:null,isExpanded:true,decoration:const InputDecoration(labelText:'Услуга'),items:[for(final s in choices)DropdownMenuItem(value:s.id,child:Text(s.name))],onChanged:(v)=>setState(()=>service=v!)),
       const SizedBox(height:12),
-      if(['fixed','target','percent','parts'].contains(method))NumericField(key:ValueKey(method),label:method=='fixed'?'Вычет в месяц, ₽':method=='target'?'Плата в месяц, ₽':method=='percent'?'Процент':'Месяцев',value:values[method]??'',onChanged:(v)=>values[method]=v),
+      if(['fixed','target','percent','parts'].contains(method))NumericField(key:ValueKey(method),label:method=='fixed'?'Вычет в месяц, ₽':method=='target'?'Плата в месяц, ₽':method=='percent'?'Процент':'Месяцев',value:values[method]??'',onChanged:(v)=>setState(()=>values[method]=v)),
       if(method=='custom')...[
        for(final entry in schedule.entries)SettingsRow(title:monthName(entry.key),icon:Symbols.calendar_month_rounded,value:money(entry.value),onTap:()=>setState(()=>schedule.remove(entry.key))),
        TextButton(onPressed:addSchedule,child:const Text('Добавить месяц')),
@@ -119,9 +123,9 @@ class _ExpenseEditorState extends State<ExpenseEditor>{
      ],
     ],
    ])),
-   TextInput(labelText:'Заметка',initialValue:note,onChanged:(v)=>note=v),
+   TextInput(labelText:'Заметка',initialValue:note,onChanged:(v)=>setState(()=>note=v)),
    if(error!=null)Padding(padding:const EdgeInsets.all(18),child:Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error))),
-  ]));
+  ])));
  }
 }
 class ExpenseDetail extends StatefulWidget{
@@ -148,7 +152,8 @@ class _ExpenseDetailState extends State<ExpenseDetail>{
  @override Widget build(BuildContext context){
   final credits=l.periods.values.toList()..sort((a,b)=>b.period.compareTo(a.period));
   final remaining=l.remaining(e);
-  return Scaffold(body:CashewPage(title:e.name,backButton:true,actions:[IconButton(tooltip:'Изменить',onPressed:edit,icon:const Icon(Symbols.edit_rounded))],children:[
+  final forecast=l.forecastCredits(e.start.compareTo(duePeriod())>0?e.start:duePeriod()).entries.where((entry)=>entry.value.any((x)=>x.expenseId==e.id)).toList();
+  return Scaffold(body:CashewPage(title:e.name,backButton:true,actions:[IconButton(tooltip:'Изменить',onPressed:edit,icon:const Icon(Symbols.edit_rounded)),if(l.credited(e.id)==0&&e.returns.isEmpty)IconButton(tooltip:'Удалить',icon:const Icon(Symbols.delete_rounded),onPressed:()async{if(await ask(context,'Удалить расход?','Расход и незачтённая компенсация будут удалены.','Удалить')==true&&mounted){l.expenses.removeWhere((x)=>x.id==widget.id);l.refreshCredits();widget.onChange();Navigator.pop(context);}})],children:[
    Center(child:ServiceGlyph(icon:e.icon,color:e.color,size:50)),
    Center(child:TextFont(text:money(e.amount),fontSize:32,fontWeight:FontWeight.bold)),
    Center(child:Caption(dateLabel(DateTime.parse(e.date)))),
@@ -162,10 +167,9 @@ class _ExpenseDetailState extends State<ExpenseDetail>{
     if(e.returns.isNotEmpty||credits.any((c)=>c.credits.any((x)=>x.expenseId==e.id)))const SectionTitle('История'),
     for(final c in credits)for(final cr in c.credits.where((x)=>x.expenseId==e.id))SettingsRow(title:monthName(c.period),icon:Symbols.receipt_long_rounded,value:money(cr.amount)),
     for(final r in e.returns)SettingsRow(title:dateLabel(DateTime.parse(r.date)),icon:Symbols.undo_rounded,value:money(r.amount)),
-    if(e.method!='direct'&&remaining>0&&credits.any((c)=>c.previewCredits.any((x)=>x.expenseId==e.id)))...[
-     const SectionTitle('Ближайшие расчёты'),
-     for(final c in credits.reversed)for(final cr in c.previewCredits.where((x)=>x.expenseId==e.id))SettingsRow(title:monthName(c.period),icon:Symbols.calendar_month_rounded,value:money(cr.amount)),
-    ],
+    if(e.method!='direct'&&remaining>0&&forecast.isNotEmpty)SettingsRow(title:'График',icon:Symbols.calendar_month_rounded,onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>Scaffold(body:CashewPage(title:'График',backButton:true,children:[
+     for(final entry in forecast)LedgerRow(leading:const Icon(Symbols.calendar_month_rounded),title:monthName(entry.key),value:money(entry.value.where((x)=>x.expenseId==e.id).fold<int>(0,(a,b)=>a+b.amount))),
+    ]))))),
    ]else Center(child:Caption(expenseSubtitle(l,e))),
    if(e.note.isNotEmpty)Padding(padding:const EdgeInsets.all(18),child:Caption(e.note)),
   ]));

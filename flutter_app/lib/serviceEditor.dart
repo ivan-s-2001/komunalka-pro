@@ -77,13 +77,12 @@ class _ServicesPageState extends State<ServicesPage>{
   else{ledger.services[index]=result;}
   // Existing completed calculations stay immutable. Update only the current
   // unfinished snapshot; never rewrite reading values.
-  final c=ledger.periods[effective];
-  if(c!=null&&!c.complete&&result.activeAt(effective)){
+  for(final c in ledger.periods.values.where((c)=>c.period.compareTo(effective)>=0&&!c.calculated&&result.activeAt(c.period))){
    final i=c.lines.indexWhere((x)=>x.id==result.id);
-   if(i<0){c.lines.add(Charge.fromService(result,effective));}
+   if(i<0){c.lines.add(Charge.fromService(result,c.period));}
    else{
     final old=c.lines[i];
-    final replacement=Charge.fromService(result,effective,previous:old.previous);
+    final replacement=Charge.fromService(result,c.period,previous:old.previous);
     if(old.kind==result.kind&&old.unit==result.unit){replacement.current=old.current;}
     else{replacement.previous='';}
     c.lines[i]=replacement;

@@ -28,6 +28,7 @@ import 'onboarding.dart';
 import 'settings.dart';
 import 'cashew/globalSnackbar.dart';
 
+// Preserve the storage key so v3 installations migrate in place.
 const storageKey='komunalka_flutter_ledger_v3';
 Future<void> main() async {
  WidgetsFlutterBinding.ensureInitialized();
