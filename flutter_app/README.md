@@ -10,3 +10,5 @@ Three tabs, upper menu, previous-month default, customizable day, period snapsho
 
 ## Build
 Flutter 3.32.8; run flutter pub get, flutter test. CI generates Android scaffold separately and builds debug APK. Do not treat this as a stable APK until CI and device tests pass.
+
+Next UI layer: TextInput, SaveBottomButton, AddGradientOnTop, CalculatorButton and AnimatedScaleOpacity extracted from Cashew. CategoryIcon and MonthSelector retain its visual hierarchy and animation values but use utility data and Material Symbols; the month list is a lazy finite list rather than the original database-driven infinite scroll. AdjustmentEditor is a utility-specific full-page form with a numeric keypad composed from CalculatorButton (not the full original financial SelectAmount evaluator). ChargeRow follows CategoryEntry layout. TransactionEntry, complete native MonthSelector PageView synchronization and full service editor migration remain pending.

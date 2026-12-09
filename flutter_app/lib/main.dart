@@ -16,6 +16,8 @@ import 'cashew/animatedExpanded.dart';
 import 'cashew/tappable.dart';
 import 'domain.dart';
 import 'ui.dart';
+import 'adjustmentEditor.dart';
+import 'cashew/textInput.dart';
 
 const storageKey='komunalka_flutter_ledger_v3';
 Future<void> main() async {
@@ -181,23 +183,12 @@ class _KomunalkaState extends State<Komunalka>{
  }
  Future<void> adjust(BuildContext ctx,{int? index})async{
   if(!editable)return;
-  final old=index==null?null:calc.adjustments[index];
-  String name=old?.name??'',amount=old==null?'':decimal(old.kopecks.abs(),2);
-  bool minus=old==null||old.kopecks<0;String? err;
-  await cashewSheet(ctx,'Корректировка',(s)=>StatefulBuilder(builder:(s,local)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   SegmentedButton<bool>(segments:const [ButtonSegment(value:false,label:Text('Начисление')),ButtonSegment(value:true,label:Text('Вычет'))],
-    selected:{minus},onSelectionChanged:(v)=>local(()=>minus=v.first)),
-   const SizedBox(height:16),TextFormField(initialValue:name,onChanged:(v)=>name=v,decoration:const InputDecoration(labelText:'Причина')),
-   const SizedBox(height:12),NumericField(label:'Сумма, ₽',value:amount,onChanged:(v)=>amount=v,error:err),
-   const SizedBox(height:16),Primary('Готово',(){
-    final n=scaled(amount,2);
-    if(n==null||n==0||name.trim().isEmpty){local(()=>err='Укажите название и положительную сумму');return;}
-    update((){final a=Adjustment(name.trim(),minus?-n:n);if(index==null){calc.adjustments.add(a);}else{calc.adjustments[index]=a;}});
-    Navigator.pop(s);
-   }),
-   if(index!=null)TextButton.icon(onPressed:(){update(()=>calc.adjustments.removeAt(index));Navigator.pop(s);},
-    icon:const Icon(Symbols.delete_rounded),label:const Text('Удалить')),
-  ])),subtitle:monthName(period));
+  final target=calc;
+  final result=await Navigator.of(ctx).push<Object?>(MaterialPageRoute(builder:(_)=>AdjustmentEditor(
+   period:target.period,original:index==null?null:target.adjustments[index])));
+  if(!mounted||result==null)return;
+  if(result=='delete'&&index!=null){update(()=>target.adjustments.removeAt(index));}
+  else if(result is Adjustment){update((){if(index==null){target.adjustments.add(result);}else{target.adjustments[index]=result;}});}
  }
  String reportText(){
   final lines=<String>['Квартплата за '+monthName(period),dateLabel(calc.start)+' — '+dateLabel(calc.end),''];
@@ -338,7 +329,7 @@ class _KomunalkaState extends State<Komunalka>{
  Future<void> catalog(BuildContext ctx)async{
   String search='';
   await cashewSheet(ctx,'Добавить услугу',(s)=>StatefulBuilder(builder:(s,local)=>Column(children:[
-   TextField(decoration:const InputDecoration(hintText:'Поиск',prefixIcon:Icon(Symbols.search_rounded)),onChanged:(v)=>local(()=>search=v)),
+   TextInput(labelText:'Поиск',icon:Symbols.search_rounded,padding:EdgeInsetsDirectional.zero,onChanged:(v)=>local(()=>search=v)),
    const SizedBox(height:12),
    for(final t in templates.where((t)=>t[0].toLowerCase().contains(search.toLowerCase())))
     SettingsRow(title:t[0],icon:serviceIcon(t[3]),onTap:(){Navigator.pop(s);addService(ctx,t);})
@@ -348,12 +339,11 @@ class _KomunalkaState extends State<Komunalka>{
   String name=t[0]=='Своя услуга'?'':t[0],kind=t[1],unit=t[2],icon=t[3],rate='';String? error;
   final effective=duePeriod();
   await cashewSheet(ctx,'Новая услуга',(s)=>StatefulBuilder(builder:(s,local)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   TextFormField(initialValue:name,onChanged:(v)=>name=v,decoration:const InputDecoration(labelText:'Название')),
+   TextInput(labelText:'Название',initialValue:name,padding:EdgeInsetsDirectional.zero,onChanged:(v)=>name=v),
    const SizedBox(height:12),DropdownButtonFormField<String>(value:kind,decoration:const InputDecoration(labelText:'Способ расчёта'),
     items:[for(final e in {'fixed':'Фиксированная сумма','meter':'По счётчику','quantity':'Количество × тариф','manual':'Вручную из квитанции'}.entries)
      DropdownMenuItem(value:e.key,child:Text(e.value))],onChanged:(v)=>local(()=>kind=v!)),
-   const SizedBox(height:12),if(kind=='meter'||kind=='quantity')TextFormField(initialValue:unit,onChanged:(v)=>unit=v,
-    decoration:const InputDecoration(labelText:'Единица измерения')),
+   const SizedBox(height:12),if(kind=='meter'||kind=='quantity')TextInput(labelText:'Единица измерения',initialValue:unit,padding:EdgeInsetsDirectional.zero,onChanged:(v)=>unit=v),
    if(kind!='manual')...[
     const SizedBox(height:12),NumericField(label:'Сумма / тариф, ₽',value:rate,onChanged:(v)=>rate=v,error:error)],
    const SizedBox(height:12),const Caption('Иконка'),const SizedBox(height:6),

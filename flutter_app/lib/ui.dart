@@ -79,9 +79,11 @@ class ChargeRow extends StatelessWidget{
   child:Padding(padding:const EdgeInsetsDirectional.fromSTEB(20,8,25,8),
    child:Row(children:[ServiceGlyph(icon:line.icon,color:line.color,size:28),const SizedBox(width:15),
     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      TextFont(text:line.name,fontSize:17,maxLines:2),Caption(subtitle,size:13)])),
-    const SizedBox(width:10),Flexible(child:TextFont(text:value,fontSize:20,fontWeight:FontWeight.bold,
-      autoSizeText:true,minFontSize:12,maxFontSize:20,maxLines:1,textAlign:TextAlign.end))])));
+      Row(children:[Expanded(child:TextFont(text:line.name,fontSize:17,maxLines:2)),
+       const SizedBox(width:10),Flexible(child:TextFont(text:value,fontSize:20,fontWeight:FontWeight.bold,
+        autoSizeText:true,minFontSize:12,maxFontSize:20,maxLines:1,textAlign:TextAlign.end))]),
+      Caption(subtitle,size:13),
+    ]))])));
 }
 class SectionTitle extends StatelessWidget{
  const SectionTitle(this.title,{super.key,this.action,this.icon=Symbols.edit_rounded,this.tooltip='Изменить'});
