@@ -44,7 +44,7 @@ void main(){
   expect(find.byType(HistoryDetail),findsOneWidget);
   expect(find.text('Начисления'),findsOneWidget);
   expect(opened,isNull);
-  await tester.pageBack();await tester.pumpAndSettle();
+  await tester.binding.handlePopRoute();await tester.pumpAndSettle();
   expect(find.text('Ноябрь'),findsOneWidget);
   expect(l.periods.length,4);
   expect(tester.takeException(),isNull);

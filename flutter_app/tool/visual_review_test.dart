@@ -85,7 +85,7 @@ void main(){
     await tab(t,'История');await snap(t,tag+'-02-history');
     final historyRow=find.text(monthNames[int.parse(duePeriod().substring(5))-1]).first;
     await t.ensureVisible(historyRow);await t.tap(historyRow);await snap(t,tag+'-02-history-detail');
-    await t.pageBack();await t.pumpAndSettle();
+    await t.binding.handlePopRoute();await t.pumpAndSettle();
     await tab(t,'Аналитика');await snap(t,tag+'-03-statistics');
     await tab(t,'Ещё');await snap(t,tag+'-03-more');
    });
