@@ -25,7 +25,7 @@ class _ServiceIconPickerState extends State<ServiceIconPicker>{
  void pick(String key){
   if(timer?.isActive==true)return;
   setState(()=>selected=key);
-  timer=Timer(const Duration(milliseconds:70),(){if(mounted)Navigator.of(context).pop(key);});
+  timer=Timer(const Duration(milliseconds:70),(){if(mounted&&ModalRoute.of(context)?.isCurrent==true)Navigator.of(context).pop(key);});
  }
  Widget tile(BuildContext ctx,String key){
   return Padding(padding:const EdgeInsets.all(5),child:Tooltip(

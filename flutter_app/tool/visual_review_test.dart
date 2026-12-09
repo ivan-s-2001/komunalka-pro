@@ -96,8 +96,8 @@ void main(){
     }
     await t.ensureVisible(edit);await t.tap(edit);await snap(t,tag+'-04-readings');
     await t.tap(find.byTooltip('Закрыть'));await t.pumpAndSettle();
-    if(find.byTooltip('Меню').evaluate().isEmpty){await t.scrollUntilVisible(find.byTooltip('Меню'),-150,scrollable:find.byType(Scrollable).first);}
-    await t.ensureVisible(find.byTooltip('Меню'));await t.tap(find.byTooltip('Меню'));await snap(t,tag+'-05-settings');
+    await tab(t,'Ещё');
+    await t.ensureVisible(find.text('Настройки'));await t.tap(find.text('Настройки'));await snap(t,tag+'-05-settings');
    });
    testWidgets(tag+' services, catalog, editor and adjustment',(t)async{
     setup(t,profile.value);

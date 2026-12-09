@@ -23,6 +23,7 @@ import 'adjustmentEditor.dart';
 import 'serviceEditor.dart';
 import 'statistics.dart';
 import 'history.dart';
+import 'homeDashboard.dart';
 import 'cashew/settingsContainers.dart';
 import 'onboarding.dart';
 import 'settings.dart';
@@ -99,35 +100,73 @@ class _KomunalkaState extends State<Komunalka>{
       if(wide)UtilitySidebar(index:tab,onSelect:chooseTab),
       Expanded(key:const ValueKey('page-stack'),child:Column(children:[
        if(storageError)const Padding(padding:EdgeInsets.all(12),child:Text('Ошибка сохранения. Экспортируйте резервную копию.')),
-       Expanded(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:760),child:content)))]))
+       Expanded(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1100),child:content)))]))
      ]))));
    }));
  }
  List<Widget> pageActions(BuildContext ctx)=>[IconButton(onPressed:()=>menu(ctx),icon:const Icon(Symbols.more_vert_rounded),tooltip:'Меню')];
  Widget home(BuildContext ctx){
-  final meters=calc.lines.where((x)=>x.kind=='meter').toList(),ready=meters.where((x)=>x.usage!=null).length;
-  return CashewPage(key:pageKeys[0],title:'Главная',homeHeader:true,actions:pageActions(ctx),children:[
-   AmountBox(calculation:calc,details:detailsPage(),onCalendar:()=>monthPicker(ctx),onPeriod:selectPeriod),
-   if(!editable)Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:6),
-    child:SettingsRow(title:'Исторический расчёт',subtitle:'Изменения требуют подтверждения',icon:Symbols.lock_rounded,
-     onTap:()=>unlock(ctx))),
-   if(meters.isNotEmpty)...[
-    SectionTitle('Показания счётчиков',action:editable?()=>readings(ctx):null,icon:Symbols.edit_rounded,tooltip:'Ввести показания'),
-    for(final c in meters)ChargeRow(line:c,subtitle:(c.previous.isEmpty?'—':c.previous)+' → '+(c.current.isEmpty?'—':c.current)+' '+c.unit,
-     value:quantity(c.usage),onTap:()=>lineSheet(ctx,c)),
-    if(editable&&ready<meters.length)Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:8),child:Primary('Внести показания',()=>readings(ctx),icon:Symbols.edit_rounded)),
-   ],
-   SectionTitle('Расчёт',action:editable?()=>adjust(ctx):null,icon:Symbols.add_rounded,tooltip:'Добавить корректировку'),
+  final meters=calc.lines.where((x)=>x.kind=='meter').toList();
+  final overview=HomeMonthCard(calc:calc,onSelect:selectPeriod,onCalendar:()=>monthPicker(ctx),
+   onDetails:()=>openCalculation(ctx),onReadings:()=>readings(ctx),onShare:()=>report(ctx));
+  final readingsBlock=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+   SectionTitle('Показания счётчиков',action:meters.isEmpty?()=>services(ctx):()=>readings(ctx),tooltip:'Ввести показания'),
+   if(meters.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Caption('Нет услуг с расчётом по счётчикам')),
+   for(final c in meters)ChargeRow(line:c,subtitle:(c.previous.isEmpty?'—':c.previous)+' → '+(c.current.isEmpty?'—':c.current)+' '+c.unit,
+    value:quantity(c.usage),onTap:()=>lineSheet(ctx,c)),
+  ]);
+  final chargesBlock=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+   SectionTitle('Расчёт',action:()=>openCalculation(ctx),icon:Symbols.chevron_right_rounded,tooltip:'Открыть расчёт'),
    if(calc.lines.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Primary('Добавить услугу',()=>services(ctx),icon:Symbols.add_rounded)),
    for(final c in calc.lines)ChargeRow(line:c,subtitle:description(c),value:money(c.amount),onTap:()=>lineSheet(ctx,c)),
-   for(var i=0;i<calc.adjustments.length;i++)SettingsRow(title:calc.adjustments[i].name,
-    icon:Symbols.receipt_long_rounded,value:money(calc.adjustments[i].kopecks),onTap:editable?()=>adjust(ctx,index:i):null),
-   if(calc.unusedCredit>0)Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:Caption('Неиспользованный зачёт: '+money(calc.unusedCredit))),
-   if(calc.note.isNotEmpty)Padding(padding:const EdgeInsets.all(18),child:Caption(calc.note)),
-   AnimatedExpanded(expand:calc.lines.any((c)=>c.kind!='manual'&&c.rate.isEmpty)&&editable,
-    child:Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:8),child:Primary('Настроить тарифы',()=>services(ctx)))),
-   Padding(padding:const EdgeInsetsDirectional.fromSTEB(18,12,18,4),child:Primary('Поделиться расчётом',()=>report(ctx),icon:Symbols.share_rounded,disabled:!calc.complete)),
+   for(var i=0;i<calc.adjustments.length;i++)SettingsRow(title:calc.adjustments[i].name,icon:Symbols.receipt_long_rounded,value:money(calc.adjustments[i].kopecks),onTap:editable?()=>adjust(ctx,index:i):null),
   ]);
+  final trend=Column(children:[SectionTitle('Динамика',action:()=>chooseTab(2),icon:Symbols.chevron_right_rounded,tooltip:'Аналитика'),HomeTrend(ledger:ledger,period:period,onTap:()=>chooseTab(2))]);
+  return CashewPage(key:pageKeys[0],title:'Главная',homeHeader:true,actions:[
+   IconButton(onPressed:()=>homeSettings(ctx),icon:const Icon(Symbols.more_vert_rounded),tooltip:'Настроить главную'),
+  ],children:[
+   LayoutBuilder(builder:(context,c){
+    final left=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[overview,if(ledger.showHomeMeters)readingsBlock]);
+    final right=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[if(ledger.showHomeCharges)chargesBlock,if(ledger.showHomeGraph)trend]);
+    return c.maxWidth>=850?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:left),Expanded(child:right)]):Column(children:[left,right]);
+   }),
+  ]);
+ }
+ Future<void> openCalculation(BuildContext ctx)async{
+  await Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>StatefulBuilder(builder:(route,local){
+   Future<void> refresh(Future<void> Function() action)async{await action();if(route.mounted)local((){});}
+   final page=CashewPage(title:monthName(period),backButton:true,actions:[
+    IconButton(tooltip:'Поделиться расчётом',onPressed:calc.complete?()=>report(route):null,icon:const Icon(Symbols.share_rounded)),
+   ],children:[
+    Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     TextFont(text:money(calc.total),fontSize:29,fontWeight:FontWeight.bold),Caption(dateLabel(calc.start)+' — '+dateLabel(calc.end)),
+    ])),
+    if(!editable)SettingsRow(title:'Исторический расчёт',subtitle:'Изменения требуют подтверждения',icon:Symbols.lock_rounded,onTap:()=>refresh(()=>unlock(route))),
+    SectionTitle('Показания счётчиков',action:()=>refresh(()=>readings(route)),tooltip:'Ввести показания'),
+    for(final c in calc.lines.where((l)=>l.kind=='meter'))ChargeRow(line:c,subtitle:(c.previous.isEmpty?'—':c.previous)+' → '+(c.current.isEmpty?'—':c.current)+' '+c.unit,value:quantity(c.usage),onTap:()=>refresh(()=>lineSheet(route,c))),
+    SectionTitle('Расчёт',action:editable?()=>refresh(()=>adjust(route)):null,icon:Symbols.add_rounded,tooltip:'Добавить корректировку'),
+    if(calc.lines.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Primary('Добавить услугу',()=>refresh(()=>services(route)))),
+    for(final c in calc.lines)ChargeRow(line:c,subtitle:description(c),value:money(c.amount),onTap:()=>refresh(()=>lineSheet(route,c))),
+    for(var i=0;i<calc.adjustments.length;i++)SettingsRow(title:calc.adjustments[i].name,icon:Symbols.receipt_long_rounded,value:money(calc.adjustments[i].kopecks),onTap:editable?()=>refresh(()=>adjust(route,index:i)):null),
+    if(calc.unusedCredit>0)Padding(padding:const EdgeInsets.all(18),child:Caption('Неиспользованный зачёт: '+money(calc.unusedCredit))),
+    if(calc.note.isNotEmpty)Padding(padding:const EdgeInsets.all(18),child:Caption(calc.note)),
+    Padding(padding:const EdgeInsets.all(18),child:Primary('Поделиться расчётом',()=>report(route),icon:Symbols.share_rounded,disabled:!calc.complete)),
+   ]);
+   return Scaffold(body:page);
+  })));
+ }
+ Future<void> homeSettings(BuildContext ctx)async{
+  await Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>StatefulBuilder(builder:(route,local){
+   Widget row(String title,IconData icon,bool value,ValueChanged<bool> changed)=>SettingsContainer(title:title,icon:icon,
+    afterWidget:Switch(value:value,onChanged:(v){update(()=>changed(v));local((){});}));
+   return Scaffold(body:CashewPage(title:'Настройка главной',backButton:true,children:[
+    const SettingsHeader(title:'Блоки главной страницы'),
+    row('Показания счётчиков',Symbols.speed_rounded,ledger.showHomeMeters,(v)=>ledger.showHomeMeters=v),
+    row('Расчёт',Symbols.receipt_long_rounded,ledger.showHomeCharges,(v)=>ledger.showHomeCharges=v),
+    row('Динамика',Symbols.bar_chart_rounded,ledger.showHomeGraph,(v)=>ledger.showHomeGraph=v),
+    const Padding(padding:EdgeInsets.all(18),child:Caption('Карточка расчётного месяца всегда остаётся на главной.')),
+   ]));
+  })));
  }
  String description(Charge c){
   if(c.kind=='fixed')return c.rate.isEmpty?'Сумма не задана':'Фиксированная сумма';
