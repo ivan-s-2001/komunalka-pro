@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:intl/intl.dart';
 import 'cashew/compat.dart';
+import 'cashew/categoryIcon.dart';
+import 'cashew/monthSelector.dart';
+import 'cashew/textInput.dart';
 import 'cashew/openBottomSheet.dart';
 import 'cashew/popupFramework.dart';
 import 'cashew/textWidgets.dart';
@@ -65,14 +68,7 @@ class Caption extends StatelessWidget{
 class ServiceGlyph extends StatelessWidget{
  const ServiceGlyph({required this.icon,required this.color,this.size=24,super.key});
  final String icon;final int color;final double size;
- @override Widget build(BuildContext context){
-  final c=Color(color);
-  return AnimatedContainer(duration:const Duration(milliseconds:250),
-   height:size+20,width:size+20,
-   decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),
-    color:dynamicPastel(context,c,amountLight:.55,amountDark:.35)),
-   child:Center(child:Icon(serviceIcon(icon),size:size,color:dynamicPastel(context,c,amountLight:.4,amountDark:.6,inverse:true))));
- }
+ @override Widget build(BuildContext context)=>CategoryIcon(icon:serviceIcon(icon),color:Color(color),size:size);
 }
 // Cashew CategoryEntry's 20/25 horizontal and 8 vertical spacing,
 // 28px icon, 15px gap, title 17, amount 20 bold.
@@ -107,21 +103,7 @@ class SettingsRow extends StatelessWidget{
 class MonthStrip extends StatelessWidget{
  const MonthStrip({super.key,required this.period,required this.onSelect,required this.onCalendar});
  final String period;final ValueChanged<String> onSelect;final VoidCallback onCalendar;
- bool canShift(int delta){try{return shiftPeriod(period,delta)!='9999-12';}catch(_){return false;}}
- @override Widget build(BuildContext context)=>Column(children:[
-   SizedBox(height:50,child:Row(children:[for(var offset=-2;offset<=2;offset++)
-    if(canShift(offset)) Expanded(child:Tappable(color:Colors.transparent,borderRadius:10,onTap:()=>onSelect(shiftPeriod(period,offset)),
-     child:Column(mainAxisAlignment:MainAxisAlignment.end,children:[
-       TextFont(text:shortMonths[int.parse(shiftPeriod(period,offset).substring(5))-1],fontSize:14,
-        fontWeight:offset==0?FontWeight.bold:FontWeight.normal,textColor:offset==0?null:getColor(context,'textLight')),
-       TextFont(text:shiftPeriod(period,offset).substring(0,4),fontSize:9,textColor:offset==0?null:getColor(context,'textLight')),
-       const SizedBox(height:6),
-       AnimatedContainer(duration:const Duration(milliseconds:300),curve:Curves.easeOutQuart,
-        width:offset==0?46:0,height:4,decoration:BoxDecoration(color:Theme.of(context).colorScheme.primary,
-         borderRadius:const BorderRadius.vertical(top:Radius.circular(5))))])))])),
-   Tappable(color:Colors.transparent,borderRadius:10,onTap:onCalendar,
-    child:Padding(padding:const EdgeInsets.symmetric(vertical:6,horizontal:12),child:Row(mainAxisSize:MainAxisSize.min,children:[
-     Caption(monthName(period)),const SizedBox(width:6),const Icon(Symbols.calendar_month_rounded,size:18)])))]);
+ @override Widget build(BuildContext context)=>MonthSelector(period:period,onSelect:onSelect,onCalendar:onCalendar);
 }
 class AmountBox extends StatelessWidget{
  const AmountBox({super.key,required this.calculation,required this.details});
@@ -157,9 +139,9 @@ class NumericField extends StatelessWidget{
  const NumericField({super.key,required this.label,required this.value,required this.onChanged,this.error});
  final String label,value;final ValueChanged<String> onChanged;final String? error;
  @override Widget build(BuildContext context)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-   Caption(label),const SizedBox(height:5),TextFormField(initialValue:value,
+   Caption(label),const SizedBox(height:5),TextInput(labelText:'—',initialValue:value,padding:EdgeInsetsDirectional.zero,
     keyboardType:const TextInputType.numberWithOptions(decimal:true),textInputAction:TextInputAction.next,
-    decoration:InputDecoration(hintText:'—',errorText:error),onChanged:onChanged)]);
+    errorText:error,onChanged:onChanged,autocorrect:false)]);
 }
 class Primary extends StatelessWidget{
  const Primary(this.label,this.onTap,{super.key,this.icon,this.disabled=false});
