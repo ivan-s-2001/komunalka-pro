@@ -18,6 +18,7 @@ import 'domain.dart';
 import 'ui.dart';
 import 'adjustmentEditor.dart';
 import 'serviceEditor.dart';
+import 'statistics.dart';
 
 const storageKey='komunalka_flutter_ledger_v3';
 Future<void> main() async {
@@ -224,27 +225,7 @@ class _KomunalkaState extends State<Komunalka>{
      icon:Symbols.calendar_month_rounded,value:money(list[i].total),onTap:()=>selectPeriod(list[i].period))]
   ]);
  }
- Widget statistics(BuildContext ctx){
-  final list=ledger.periods.values.where((c)=>c.complete).toList()..sort((a,b)=>a.period.compareTo(b.period));
-  final last=list.length>12?list.sublist(list.length-12):list;
-  if(last.isEmpty)return CashewPage(title:'Статистика',actions:pageActions(ctx),children:const [Padding(padding:EdgeInsets.all(24),child:Caption('Статистика появится после первого полного расчёта.'))]);
-  final max=last.map((x)=>x.total!).reduce((a,b)=>a>b?a:b);
-  final sum=last.fold<BigInt>(BigInt.zero,(a,x)=>a+BigInt.from(x.total!));
-  final amounts=<String,int>{};
-  for(final c in last){for(final l in c.lines){amounts[l.name]=(amounts[l.name]??0)+(l.amount??0);}}
-  return CashewPage(title:'Статистика',actions:pageActions(ctx),padding:const EdgeInsets.all(18),children:[
-   const Caption('Последние 12 завершённых расчётов'),
-   TextFont(text:sum>BigInt.from(maxSafe)?'Сумма слишком велика':money(sum.toInt()),fontSize:29,fontWeight:FontWeight.bold),
-   const SizedBox(height:24),const TextFont(text:'По месяцам',fontSize:21,fontWeight:FontWeight.bold),
-   const SizedBox(height:12),
-   for(final c in last)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Column(children:[
-    Row(children:[Expanded(child:Caption(monthName(c.period))),TextFont(text:money(c.total),fontSize:15)]),
-    const SizedBox(height:6),Tappable(borderRadius:8,color:Colors.transparent,onTap:()=>selectPeriod(c.period),
-     child:LinearProgressIndicator(value:max==0?0:c.total!/max,minHeight:12,borderRadius:BorderRadius.circular(8)))])),
-   const SizedBox(height:20),const TextFont(text:'По услугам (до вычетов)',fontSize:21,fontWeight:FontWeight.bold),
-   for(final a in amounts.entries)SettingsRow(title:a.key,icon:Symbols.receipt_long_rounded,value:money(a.value)),
-  ]);
- }
+ Widget statistics(BuildContext ctx)=>StatisticsPage(ledger:ledger,actions:pageActions(ctx),onPeriod:selectPeriod);
  Future<void> menu(BuildContext ctx)async{
   await cashewSheet(ctx,'Меню',(s)=>Column(children:[
    SettingsRow(title:'Расчётный цикл',subtitle:'День снятия показаний',icon:Symbols.calendar_month_rounded,value:ledger.cycleDay.toString()+' число',
