@@ -136,7 +136,7 @@ class HistoryEntry extends StatelessWidget{
   return LedgerRow(leading:Container(width:40,height:40,decoration:BoxDecoration(
    color:Theme.of(context).colorScheme.secondaryContainer.withOpacity(.65),borderRadius:BorderRadius.circular(12)),
    child:Icon(c.complete?Symbols.receipt_long_rounded:Symbols.edit_note_rounded,size:22,color:Theme.of(context).colorScheme.onSecondaryContainer)),
-   title:title,subtitle:dateLabel(c.start)+' — '+dateLabel(c.end)+(c.complete?'':' · Черновик'),
+   title:title,subtitle:dateLabel(c.start)+' — '+dateLabel(c.end)+'\n'+calculationStatus(c),
    value:historyMoney(c.total),onTap:onTap,onLongPress:onLongPress);
  }
 }
@@ -161,7 +161,7 @@ class HistoryDetail extends StatelessWidget{
     Caption(dateLabel(c.start)+' — '+dateLabel(c.end)),
     const SizedBox(height:8),
     TextFont(text:historyMoney(c.total),fontSize:32,fontWeight:FontWeight.bold,autoSizeText:true,minFontSize:16,maxFontSize:32,maxLines:1),
-    Caption(c.complete?'Расчёт сформирован':'Предварительный итог'),
+    Caption(calculationStatus(c)),
    ])),
    const SectionTitle('Начисления'),
    for(final l in c.lines)ChargeRow(line:l,subtitle:chargeSummary(l),value:historyMoney(l.amount)),

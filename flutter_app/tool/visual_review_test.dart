@@ -94,6 +94,7 @@ void main(){
     await t.pumpWidget(wrap(Komunalka(ledger:fixture(theme))));
     await t.pumpAndSettle();
     final calculation=find.byTooltip('Открыть расчёт');
+    if(calculation.evaluate().isEmpty){await t.scrollUntilVisible(calculation,120,scrollable:find.byType(Scrollable).first);}
     await t.ensureVisible(calculation);await t.tap(calculation);await t.pumpAndSettle();
     final edit=find.byTooltip('Ввести показания');
     if(edit.evaluate().isEmpty){

@@ -75,6 +75,11 @@ class ServiceGlyph extends StatelessWidget{
 }
 // Cashew CategoryEntry's 20/25 horizontal and 8 vertical spacing,
 // 28px icon, 15px gap, title 17, amount 20 bold.
+String calculationStatus(Calculation c){
+ if(c.paymentChanged)return 'Сумма после оплаты изменилась';
+ if(!c.complete)return 'Предварительный итог';
+ return c.paid?'Оплачено':'Расчёт сформирован · не оплачено';
+}
 String chargeSummary(Charge c){
  if(c.kind=='meter'||c.kind=='quantity')return c.usage==null?'Расход не указан':quantity(c.usage)+' '+c.unit;
  if(c.amount==null)return c.kind=='fixed'?'Сумма не задана':'Сумма не указана';

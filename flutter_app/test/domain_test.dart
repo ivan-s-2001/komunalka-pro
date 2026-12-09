@@ -25,6 +25,20 @@ void main(){
   expect(c.total,1000000);expect(c.complete,false);
   final r=Ledger.decode(l.encode());expect(r.periods['2026-12']!.total,1000000);
  });
+ test('payment deadline is a snapshot and payment does not hide changed charges',(){
+  final l=Ledger.empty()..paymentDay=10;
+  final c=l.open('2026-12');
+  for(final line in c.lines){line.rate='10';if(line.kind=='meter'){line.previous='10';line.current='12';}}
+  expect(c.paymentDeadline,DateTime(2027,1,10));
+  expect(c.paid,false);
+  c.markPaid(DateTime(2027,1,5));expect(c.paid,true);
+  c.lines.first.rate='20';expect(c.paid,false);expect(c.paymentChanged,true);
+  l.paymentDay=15;
+  expect(l.open('2027-01').paymentDeadline,DateTime(2027,2,15));
+  final restored=Ledger.decode(l.encode()).periods['2026-12']!;
+  expect(restored.paymentDeadline,DateTime(2027,1,10));expect(restored.paymentChanged,true);
+  restored.clearPayment();expect(restored.paymentChanged,false);
+ });
  test('v1/v2 migration recalculates without paid field',(){
   final d={'period':'2026-12','rent':'11500','extra':'0','credit':'0','paid':'1000','note':'',
   'meters':{'electricity':{'prev':'1000','curr':'1121','rate':'6.3'},'hotWater':{'prev':'10','curr':'16','rate':'110'},'coldWater':{'prev':'20','curr':'27','rate':'54.25'}}};

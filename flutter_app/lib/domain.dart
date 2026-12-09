@@ -106,12 +106,19 @@ class Adjustment {
   }
 }
 class Calculation {
-  Calculation(this.period,this.cycleDay,this.lines,{List<Adjustment>? adjustments,this.note=''}):adjustments=adjustments??[];
+  Calculation(this.period,this.cycleDay,this.lines,{List<Adjustment>? adjustments,this.note='',this.paymentDay,this.paidAmount,this.paidOn}):adjustments=adjustments??[];
   final String period;
   final int cycleDay;
   final List<Charge> lines;
   final List<Adjustment> adjustments;
   String note;
+  int? paymentDay,paidAmount;
+  String? paidOn;
+  DateTime? get paymentDeadline=>paymentDay==null?null:boundary(shiftPeriod(period,1),paymentDay!);
+  bool get paid=>complete&&paidAmount!=null&&paidAmount==total;
+  bool get paymentChanged=>paidAmount!=null&&!paid;
+  void markPaid(DateTime date){if(!complete)throw StateError('Расчёт не завершён');paidAmount=total;paidOn=date.toIso8601String();}
+  void clearPayment(){paidAmount=null;paidOn=null;}
   bool get complete=>lines.isNotEmpty&&lines.every((x)=>x.amount!=null)&&knownTotal!=null;
   bool get hasInput=>adjustments.isNotEmpty||note.isNotEmpty||lines.any((x)=>x.current.isNotEmpty)||complete;
   int? get knownTotal {
@@ -125,20 +132,24 @@ class Calculation {
   DateTime get start=>boundary(period,cycleDay);
   DateTime get end=>boundary(shiftPeriod(period,1),cycleDay);
   Map<String,dynamic> toJson()=>{'period':period,'cycleDay':cycleDay,'lines':lines.map((e)=>e.toJson()).toList(),
-    'adjustments':adjustments.map((e)=>e.toJson()).toList(),'note':note};
+    'adjustments':adjustments.map((e)=>e.toJson()).toList(),'note':note,'paymentDay':paymentDay,'paidAmount':paidAmount,'paidOn':paidOn};
   factory Calculation.fromJson(Map<String,dynamic> j) {
     final p=stringOf(j['period']), day=j['cycleDay'] as int;
     if(!validPeriod(p)||p=='9999-12'||day<1||day>31)throw const FormatException('Некорректный период');
     final lines=(j['lines'] as List).map((e)=>Charge.fromJson(mapOf(e))).toList();
     if(lines.map((e)=>e.id).toSet().length!=lines.length)throw const FormatException('Повтор услуги');
-    return Calculation(p,day,lines,adjustments:(j['adjustments'] as List).map((e)=>Adjustment.fromJson(mapOf(e))).toList(),note:stringOf(j['note']));
+    final paymentDay=j['paymentDay'] as int?,paidAmount=j['paidAmount'] as int?,paidOn=j['paidOn'] as String?;
+    if((paymentDay!=null&&(paymentDay<1||paymentDay>31))||(paidAmount!=null&&(paidAmount<0||paidAmount>maxSafe))||
+       ((paidAmount==null)!=(paidOn==null))||(paidOn!=null&&DateTime.tryParse(paidOn)==null))throw const FormatException('Некорректная оплата');
+    return Calculation(p,day,lines,paymentDay:paymentDay,paidAmount:paidAmount,paidOn:paidOn,adjustments:(j['adjustments'] as List).map((e)=>Adjustment.fromJson(mapOf(e))).toList(),note:stringOf(j['note']));
   }
 }
 class Ledger {
-  Ledger({required this.services,required this.periods,this.cycleDay=5,this.theme='system',this.accent=0xff1b447a,this.numberAnimation=true,this.compactHeaders=false,this.closeHaptics=true,this.showHomeMeters=true,this.showHomeCharges=true,this.showHomeGraph=true});
+  Ledger({required this.services,required this.periods,this.cycleDay=5,this.paymentDay,this.theme='system',this.accent=0xff1b447a,this.numberAnimation=true,this.compactHeaders=false,this.closeHaptics=true,this.showHomeMeters=true,this.showHomeCharges=true,this.showHomeGraph=true});
   final List<Service> services;
   final Map<String,Calculation> periods;
   int cycleDay,accent;
+  int? paymentDay;
   String theme;
   bool numberAnimation,compactHeaders,closeHaptics,showHomeMeters,showHomeCharges,showHomeGraph;
   static List<Service> defaults()=>[
@@ -158,10 +169,10 @@ class Ledger {
           if(x.id==s.id&&x.kind=='meter'&&x.usage!=null)previous=x.current;
         }
         return Charge.fromService(s,p,previous:previous);
-      }).toList());
+      }).toList(),paymentDay:paymentDay);
     });
   }
-  Map<String,dynamic> toJson()=>{'version':3,'cycleDay':cycleDay,'theme':theme,'accent':accent,'numberAnimation':numberAnimation,'compactHeaders':compactHeaders,'closeHaptics':closeHaptics,'showHomeMeters':showHomeMeters,'showHomeCharges':showHomeCharges,'showHomeGraph':showHomeGraph,
+  Map<String,dynamic> toJson()=>{'version':3,'cycleDay':cycleDay,'paymentDay':paymentDay,'theme':theme,'accent':accent,'numberAnimation':numberAnimation,'compactHeaders':compactHeaders,'closeHaptics':closeHaptics,'showHomeMeters':showHomeMeters,'showHomeCharges':showHomeCharges,'showHomeGraph':showHomeGraph,
     'services':services.map((e)=>e.toJson()).toList(),'periods':periods.map((k,v)=>MapEntry(k,v.toJson()))};
   String encode()=>jsonEncode(toJson());
   factory Ledger.decode(String data) {
@@ -170,8 +181,8 @@ class Ledger {
     if(j['version']!=3)throw const FormatException('Неизвестная версия копии');
     final l=Ledger(services:(j['services'] as List).map((e)=>Service.fromJson(mapOf(e))).toList(),
       periods:mapOf(j['periods']).map((k,v)=>MapEntry(k,Calculation.fromJson(mapOf(v)))),
-      cycleDay:j['cycleDay'] as int,theme:stringOf(j['theme']),accent:j['accent'] as int,numberAnimation:j['numberAnimation'] as bool? ?? true,compactHeaders:j['compactHeaders'] as bool? ?? false,closeHaptics:j['closeHaptics'] as bool? ?? true,showHomeMeters:j['showHomeMeters'] as bool? ?? true,showHomeCharges:j['showHomeCharges'] as bool? ?? true,showHomeGraph:j['showHomeGraph'] as bool? ?? true);
-    if(l.cycleDay<1||l.cycleDay>31||!['system','light','dark'].contains(l.theme)||
+      cycleDay:j['cycleDay'] as int,paymentDay:j['paymentDay'] as int?,theme:stringOf(j['theme']),accent:j['accent'] as int,numberAnimation:j['numberAnimation'] as bool? ?? true,compactHeaders:j['compactHeaders'] as bool? ?? false,closeHaptics:j['closeHaptics'] as bool? ?? true,showHomeMeters:j['showHomeMeters'] as bool? ?? true,showHomeCharges:j['showHomeCharges'] as bool? ?? true,showHomeGraph:j['showHomeGraph'] as bool? ?? true);
+    if(l.cycleDay<1||l.cycleDay>31||(l.paymentDay!=null&&(l.paymentDay!<1||l.paymentDay!>31))||!['system','light','dark'].contains(l.theme)||
        l.services.map((s)=>s.id).toSet().length!=l.services.length||
        l.periods.entries.any((e)=>e.key!=e.value.period))throw const FormatException('Некорректная копия');
     return l;

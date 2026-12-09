@@ -32,16 +32,17 @@ class HomeMonthCard extends StatelessWidget{
    padding:const EdgeInsets.fromLTRB(20,14,16,15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Row(children:[Expanded(child:Caption(complete?'Начислено за период':calc.hasInput?'Предварительный итог':'Квартплата')),const Icon(Symbols.chevron_right_rounded)]),
     const SizedBox(height:5),
-    if(calc.total==null)const TextFont(text:'—',fontSize:32,fontWeight:FontWeight.bold)
+    if(calc.total==null||!calc.hasInput&&calc.lines.every((c)=>c.amount==null))const TextFont(text:'—',fontSize:32,fontWeight:FontWeight.bold)
     else CountNumber(count:calc.total!/100,decimals:2,duration:const Duration(milliseconds:700),textBuilder:(v)=>TextFont(text:money((v*100).round()),fontSize:32,fontWeight:FontWeight.bold,autoSizeText:true,minFontSize:14,maxFontSize:32,maxLines:1)),
     const SizedBox(height:5),Caption(dateLabel(calc.start)+' — '+dateLabel(calc.end)),
    ]),
   ));
   final state=Row(children:[
    Container(width:38,height:38,decoration:BoxDecoration(color:scheme.secondaryContainer,borderRadius:BorderRadius.circular(12)),
-    child:Icon(complete?Symbols.check_circle_rounded:Symbols.speed_rounded,size:22,color:scheme.onSecondaryContainer)),
+    child:Icon(calc.paid?Symbols.check_circle_rounded:complete?Symbols.receipt_long_rounded:Symbols.speed_rounded,size:22,color:scheme.onSecondaryContainer)),
    const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    TextFont(text:complete?'Расчёт сформирован':!calc.hasInput?'Расчёт ещё не заполнен':ready<meters.length?'Осталось внести показания':'Проверьте начисления и тарифы',fontSize:15,fontWeight:FontWeight.bold,maxLines:3),
+    TextFont(text:complete||calc.paymentChanged?calculationStatus(calc):!calc.hasInput?'Расчёт ещё не заполнен':ready<meters.length?'Осталось внести показания':'Проверьте начисления и тарифы',fontSize:15,fontWeight:FontWeight.bold,maxLines:3),
+    if(calc.paymentDeadline!=null)Caption('Срок оплаты: '+dateLabel(calc.paymentDeadline!)),
     if(!complete)Caption(meters.isEmpty?'Заполните начисления':ready.toString()+' из '+meters.length.toString()+' счётчиков заполнено'),
    ])),
   ]);

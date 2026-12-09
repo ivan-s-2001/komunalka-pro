@@ -51,9 +51,9 @@ void main(){
   await t.ensureVisible(find.text('Внести показания'));await t.tap(find.text('Внести показания'));await t.pumpAndSettle();
   final field=find.byType(TextFormField).first;
   await t.enterText(field,'1');await t.pumpAndSettle();
-  expect(t.widget<TextFormField>(field).controller!.text,'1');
+  expect(t.widget<EditableText>(find.descendant(of:field,matching:find.byType(EditableText))).controller.text,'1');
   await t.enterText(field,'123');await t.pumpAndSettle();
-  expect(t.widget<TextFormField>(field).controller!.text,'123');
+  expect(t.widget<EditableText>(find.descendant(of:field,matching:find.byType(EditableText))).controller.text,'123');
   expect(t.takeException(),isNull);
  });
 }
