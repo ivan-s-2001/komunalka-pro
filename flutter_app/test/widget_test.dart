@@ -10,7 +10,8 @@ void main(){
   await tester.pumpWidget(Komunalka(ledger:Ledger.empty()));
   await tester.pumpAndSettle();
   expect(find.text('Показания счётчиков'),findsNothing);
-  expect(find.text('Начисления'),findsOneWidget);
+  expect(find.text('Начисления'),findsNothing);
+  expect(find.byType(SliverAppBar),findsOneWidget);
   await tester.ensureVisible(find.text('Внести показания'));await tester.tap(find.text('Внести показания'));await tester.pumpAndSettle();
   expect(find.byType(TextFormField),findsWidgets);
   await tester.tap(find.byTooltip('Закрыть'));await tester.pumpAndSettle();
@@ -20,7 +21,7 @@ void main(){
  });
 
  testWidgets('Cashew page keeps scroll and back returns to main tab', (tester) async{
-  tester.view.physicalSize=const Size(390,844);
+  tester.view.physicalSize=const Size(390,500);
   tester.view.devicePixelRatio=1;
   addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
   final ledger=Ledger.empty();

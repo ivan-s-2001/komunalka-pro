@@ -116,9 +116,12 @@ class _HistoryPageState extends State<HistoryPage>{
    else for(final group in groups.entries)...[
     Padding(padding:const EdgeInsetsDirectional.fromSTEB(20,18,20,7),child:Row(children:[
      Expanded(child:TextFont(text:group.key,fontSize:19,fontWeight:FontWeight.bold)),
-     Caption(group.value.length.toString()+' / 12 мес.'),
+     Caption(group.value.length.toString()+' мес.'),
     ])),
-    for(final c in group.value)HistoryEntry(calculation:c,onTap:()=>openDetails(c),onLongPress:()=>contextActions(c),showYear:false),
+    for(var i=0;i<group.value.length;i++)...[
+     if(i>0)const Padding(padding:EdgeInsets.only(left:72,right:20),child:Divider(height:1)),
+     HistoryEntry(calculation:group.value[i],onTap:()=>openDetails(group.value[i]),onLongPress:()=>contextActions(group.value[i]),showYear:false),
+    ],
    ],
    const SizedBox(height:24),
   ]);
@@ -135,8 +138,9 @@ class HistoryEntry extends StatelessWidget{
   final title=showYear?monthName(c.period):monthNames[int.parse(c.period.substring(5))-1];
   return LedgerRow(leading:Container(width:40,height:40,decoration:BoxDecoration(
    color:Theme.of(context).colorScheme.secondaryContainer.withOpacity(.65),borderRadius:BorderRadius.circular(12)),
-   child:Icon(c.complete?Symbols.receipt_long_rounded:Symbols.edit_note_rounded,size:22,color:Theme.of(context).colorScheme.onSecondaryContainer)),
-   title:title,subtitle:dateLabel(c.start)+' — '+dateLabel(c.end)+'\n'+calculationStatus(c),
+   child:Icon(c.paid?Symbols.check_circle_rounded:c.complete?Symbols.calendar_month_rounded:Symbols.edit_note_rounded,size:22,color:Theme.of(context).colorScheme.onSecondaryContainer)),
+   title:title,subtitle:dateLabel(c.start)+' — '+dateLabel(c.end),
+   trailingSubtitle:c.paid?'Оплачено':c.paymentChanged?'Сумма изменилась':c.complete?'Не оплачено':'Черновик',
    value:historyMoney(c.total),onTap:onTap,onLongPress:onLongPress);
  }
 }

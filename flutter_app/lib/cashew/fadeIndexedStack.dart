@@ -52,17 +52,14 @@ class FadeIndexedStackState extends State<FadeIndexedStack>
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _controller,
-      child: LazyIndexedStack(
-        index: (widget.index >= 0 && widget.index < widget.children.length)
-            ? widget.index
-            : 0,
+    final activeIndex=widget.index>=0&&widget.index<widget.children.length?widget.index:0;
+    final stack=LazyIndexedStack(
+        index: activeIndex,
         alignment: widget.alignment,
         textDirection: widget.textDirection,
         sizing: widget.sizing,
-        children: widget.children,
-      ),
-    );
+        children: [for(var i=0;i<widget.children.length;i++)TickerMode(enabled:i==activeIndex,child:RepaintBoundary(child:widget.children[i]))],
+      );
+    return widget.duration==Duration.zero?stack:FadeTransition(opacity:_controller,child:stack);
   }
 }

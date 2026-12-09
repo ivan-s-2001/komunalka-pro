@@ -140,6 +140,7 @@ void main(){
    kind:'fixed',unit:'мес.',icon:'apartment',color:0xff7086ae,rate:'999999999.99'));
   await t.pumpWidget(wrap(Komunalka(ledger:l)));
   await snap(t,'compact-large-text-home');
+  await t.ensureVisible(find.byTooltip('Открыть расчёт'));await t.tap(find.byTooltip('Открыть расчёт'));await t.pumpAndSettle();
   final row=find.text('Дополнительное содержание общего имущества многоквартирного дома');
   await t.scrollUntilVisible(row,150,scrollable:find.byType(Scrollable).first);
   await snap(t,'compact-large-text-long-service');

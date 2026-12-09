@@ -18,7 +18,7 @@ void main(){
   expect(tester.takeException(),isNull);
  });
  testWidgets('selecting the current tab returns to start',(tester)async{
-  tester.view.physicalSize=const Size(390,844);tester.view.devicePixelRatio=1;
+  tester.view.physicalSize=const Size(390,500);tester.view.devicePixelRatio=1;
   addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
   final ledger=Ledger.empty();
   final calculation=ledger.open(duePeriod());

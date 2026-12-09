@@ -53,6 +53,8 @@ class _KomunalkaState extends State<Komunalka>{
  final snackbar=GlobalKey<GlobalSnackbarState>();
  final navigator=GlobalKey<NavigatorState>();
  final pageKeys=List.generate(4,(_)=>GlobalKey<CashewPageState>());
+ int? _themeAccent;
+ ThemeData? _lightTheme,_darkTheme;
  void chooseTab(int index){
   FocusManager.instance.primaryFocus?.unfocus();
   if(index==tab){pageKeys[index].currentState?.scrollToStart();}
@@ -77,18 +79,18 @@ class _KomunalkaState extends State<Komunalka>{
   appStateSettings['numberCountUpAnimation']=ledger.numberAnimation;
   appStateSettings['forceSmallHeader']=ledger.compactHeaders;
   appStateSettings['closeNavigationHapticFeedback']=ledger.closeHaptics;
-  final seed=Color(ledger.accent);
+  if(_themeAccent!=ledger.accent){_themeAccent=ledger.accent;final seed=Color(ledger.accent);_lightTheme=cashewTheme(seed,Brightness.light);_darkTheme=cashewTheme(seed,Brightness.dark);}
   return MaterialApp(debugShowCheckedModeBanner:false,title:'Квартплата',
    locale:const Locale('ru'),supportedLocales:const [Locale('ru')],
    localizationsDelegates:GlobalMaterialLocalizations.delegates,
    navigatorKey:navigator,scaffoldMessengerKey:messenger,
    builder:(ctx,child)=>Stack(children:[if(child!=null)child,Positioned(top:0,left:0,right:0,child:Material(type:MaterialType.transparency,child:GlobalSnackbar(key:snackbar)))]),
-   theme:cashewTheme(seed,Brightness.light),darkTheme:cashewTheme(seed,Brightness.dark),
+   theme:_lightTheme,darkTheme:_darkTheme,
    themeMode:ledger.theme=='dark'?ThemeMode.dark:ledger.theme=='light'?ThemeMode.light:ThemeMode.system,
    home:Builder(builder:(ctx){
     if(onboarding)return Onboarding(onStart:(day)async{final next=Ledger.empty()..cycleDay=day;await finishOnboarding(next);},onRestore:()async{final next=await pickBackup();if(next==null)return false;await finishOnboarding(next);return true;});
     final wide=getWidthNavigationSidebar(ctx)>0;
-    final content=FadeIndexedStack(index:tab,duration:kIsWeb?const Duration(milliseconds:300):Duration.zero,
+    final content=FadeIndexedStack(index:tab,duration:kIsWeb?const Duration(milliseconds:180):Duration.zero,
      children:[home(ctx),history(ctx),statistics(ctx),more(ctx)]);
     return PopScope(canPop:tab==0,onPopInvokedWithResult:(didPop,_) {
      if(!didPop&&tab!=0)setState(()=>tab=0);
@@ -106,20 +108,14 @@ class _KomunalkaState extends State<Komunalka>{
  Widget home(BuildContext ctx){
   final overview=HomeMonthCard(calc:calc,onSelect:selectPeriod,onCalendar:()=>monthPicker(ctx),
    onDetails:()=>openCalculation(ctx),onReadings:()=>readings(ctx));
-  final chargesBlock=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   SectionTitle('Начисления',action:()=>openCalculation(ctx),icon:Symbols.chevron_right_rounded,tooltip:'Открыть расчёт'),
-   if(calc.lines.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Primary('Добавить услугу',()=>services(ctx),icon:Symbols.add_rounded)),
-   for(final c in calc.lines)ChargeRow(line:c,subtitle:chargeSummary(c),value:money(c.amount),onTap:()=>lineSheet(ctx,c)),
-   for(var i=0;i<calc.adjustments.length;i++)SettingsRow(title:calc.adjustments[i].name,icon:Symbols.receipt_long_rounded,value:money(calc.adjustments[i].kopecks),onTap:editable?()=>adjust(ctx,index:i):null),
-  ]);
   final trend=Column(children:[SectionTitle('Динамика',action:()=>chooseTab(2),icon:Symbols.chevron_right_rounded,tooltip:'Аналитика'),HomeTrend(ledger:ledger,period:period,onTap:()=>chooseTab(2))]);
-  return CashewPage(key:pageKeys[0],title:'Главная',homeHeader:true,actions:[
+  return CashewPage(key:pageKeys[0],title:'Главная',actions:[
    IconButton(onPressed:()=>homeSettings(ctx),icon:const Icon(Symbols.more_vert_rounded),tooltip:'Настроить главную'),
   ],children:[
    LayoutBuilder(builder:(context,c){
     final left=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[overview]);
-    final right=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[if(ledger.showHomeCharges)chargesBlock,if(ledger.showHomeGraph)trend]);
-    return c.maxWidth>=850?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:left),Expanded(child:right)]):Column(children:[left,right]);
+    if(!ledger.showHomeGraph)return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:620),child:left));
+    return c.maxWidth>=850?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:left),Expanded(child:trend)]):Column(children:[left,trend]);
    }),
   ]);
  }
@@ -208,7 +204,6 @@ class _KomunalkaState extends State<Komunalka>{
     onTap:(){update(()=>changed(!value));local((){});},afterWidget:Switch(value:value,onChanged:(v){update(()=>changed(v));local((){});}));
    return Scaffold(body:CashewPage(title:'Настройка главной',backButton:true,children:[
     const SettingsHeader(title:'Блоки главной страницы'),
-    row('Начисления',Symbols.receipt_long_rounded,ledger.showHomeCharges,(v)=>ledger.showHomeCharges=v),
     row('Динамика',Symbols.bar_chart_rounded,ledger.showHomeGraph,(v)=>ledger.showHomeGraph=v),
     const Padding(padding:EdgeInsets.all(18),child:Caption('Карточка расчётного месяца всегда остаётся на главной.')),
    ]));

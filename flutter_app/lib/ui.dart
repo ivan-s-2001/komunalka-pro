@@ -88,9 +88,9 @@ String chargeSummary(Charge c){
 
 /// One interaction and layout contract for amount-bearing rows.
 class LedgerRow extends StatelessWidget{
- const LedgerRow({super.key,required this.leading,required this.title,required this.value,this.subtitle='',this.onTap,this.onLongPress,this.selected=false});
+ const LedgerRow({super.key,required this.leading,required this.title,required this.value,this.subtitle='',this.trailingSubtitle='',this.onTap,this.onLongPress,this.selected=false});
  final Widget leading;
- final String title,value,subtitle;
+ final String title,value,subtitle,trailingSubtitle;
  final VoidCallback? onTap,onLongPress;
  final bool selected;
  @override Widget build(BuildContext context)=>Padding(
@@ -99,14 +99,16 @@ class LedgerRow extends StatelessWidget{
    borderRadius:12,onTap:onTap,onLongPress:onLongPress,
    child:Padding(padding:const EdgeInsetsDirectional.fromSTEB(10,10,8,10),child:Row(children:[
     leading,const SizedBox(width:12),
-    Expanded(child:LayoutBuilder(builder:(ctx,constraints)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-     Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Expanded(child:TextFont(text:title,fontSize:17,maxLines:3)),
-      const SizedBox(width:8),
-      ConstrainedBox(constraints:BoxConstraints(maxWidth:constraints.maxWidth*.49),child:TextFont(text:value,fontSize:18,fontWeight:FontWeight.bold,
-       autoSizeText:true,minFontSize:10,maxFontSize:18,maxLines:1,textAlign:TextAlign.end)),
-     ]),
-     if(subtitle.isNotEmpty)...[const SizedBox(height:3),Caption(subtitle,size:13)],
+    Expanded(child:LayoutBuilder(builder:(ctx,constraints)=>Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      TextFont(text:title,fontSize:17,maxLines:3,fontWeight:FontWeight.w500),
+      if(subtitle.isNotEmpty)...[const SizedBox(height:3),Caption(subtitle,size:12)],
+     ])),
+     const SizedBox(width:8),
+     ConstrainedBox(constraints:BoxConstraints(maxWidth:constraints.maxWidth*.49),child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
+      TextFont(text:value,fontSize:18,fontWeight:FontWeight.bold,autoSizeText:true,minFontSize:10,maxFontSize:18,maxLines:1,textAlign:TextAlign.end),
+      if(trailingSubtitle.isNotEmpty)...[const SizedBox(height:3),TextFont(text:trailingSubtitle,fontSize:11,maxLines:2,textAlign:TextAlign.end,textColor:getColor(context,'textLight'))],
+     ])),
     ]))),
     if(onTap!=null)...[const SizedBox(width:4),const Icon(Symbols.chevron_right_rounded,size:18)],
    ]))));
@@ -202,7 +204,7 @@ class AmountBox extends StatelessWidget{
 class CashewNav extends StatelessWidget{
  const CashewNav({super.key,required this.index,required this.onSelect});
  final int index;final ValueChanged<int> onSelect;
- @override Widget build(BuildContext context)=>Container(decoration:BoxDecoration(boxShadow:[BoxShadow(color:Colors.black.withOpacity(.08),blurRadius:6,offset:const Offset(0,-1))]),child:NavigationBar(animationDuration:const Duration(milliseconds:1000),
+ @override Widget build(BuildContext context)=>Container(decoration:BoxDecoration(boxShadow:[BoxShadow(color:Colors.black.withOpacity(.08),blurRadius:6,offset:const Offset(0,-1))]),child:NavigationBar(animationDuration:const Duration(milliseconds:220),
   selectedIndex:index,onDestinationSelected:onSelect,destinations:const [
    NavigationDestination(icon:Icon(Symbols.home_rounded,size:25),label:'Главная',tooltip:''),
    NavigationDestination(icon:Icon(Symbols.receipt_long_rounded,size:25),label:'История',tooltip:''),

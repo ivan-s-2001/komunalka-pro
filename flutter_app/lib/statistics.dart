@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'cashew/pageFramework.dart';
 import 'cashew/lineGraph.dart';
 import 'cashew/barGraph.dart';
+import 'cashew/pieGraph.dart';
 import 'cashew/textWidgets.dart';
 import 'cashew/tappable.dart';
 import 'domain.dart';
@@ -21,6 +22,15 @@ String compactAxis(double n){
  if(n.abs()>=1000000)return NumberFormat('0.#','ru_RU').format(n/1000000)+' млн';
  if(n.abs()>=1000)return NumberFormat('0.#','ru_RU').format(n/1000)+' тыс.';
  return NumberFormat('0.##','ru_RU').format(n);
+}
+/// Actual amounts are never changed. Only the display angle of a dominant
+/// category is capped at 75%, distributing the remaining angle proportionally.
+List<double> readablePieWeights(List<double> amounts,{bool balanced=true}){
+ final total=amounts.fold<double>(0,(a,b)=>a+b);
+ if(total<=0||!balanced)return List<double>.of(amounts);
+ final largest=amounts.reduce(math.max),index=amounts.indexOf(largest),rest=total-largest;
+ if(rest<=0||largest/total<=.75)return List<double>.of(amounts);
+ return [for(var i=0;i<amounts.length;i++) i==index?total*.75:amounts[i]/rest*total*.25];
 }
 class StatCategory{
  StatCategory(this.id,this.name,this.icon,this.color);
@@ -41,6 +51,7 @@ class _StatisticsPageState extends State<StatisticsPage>{
  String? end,selected;
  String mode='cost';
  bool bars=true;
+ bool balancedPie=true;
  String get latest{
   final keys=widget.ledger.periods.values.where((c)=>c.complete).map((c)=>c.period).toList()..sort();
   return keys.isEmpty?duePeriod():keys.last;
@@ -111,6 +122,10 @@ class _StatisticsPageState extends State<StatisticsPage>{
   final useBars=bars||segments.any((s)=>s.length==1)||months.length<2;
   final groups=[for(var i=0;i<values.length;i++)makeGroupData(i,values[i]??0,0,values[i]==null?Colors.transparent:color)];
   final initial=[for(var i=0;i<values.length;i++)makeGroupData(i,0,0,values[i]==null?Colors.transparent:color)];
+  final positive=cats.where((c)=>c.sum>BigInt.zero).toList();
+  final weights=readablePieWeights(positive.map((c)=>c.sum.toDouble()).toList(),balanced:balancedPie);
+  final adjusted=positive.asMap().entries.any((e)=>(weights[e.key]-e.value.sum.toDouble()).abs()>.0001);
+  final pie=[for(var i=0;i<positive.length;i++)PieSlice(positive[i].id,positive[i].name,positive[i].sum.toDouble(),Color(positive[i].color),serviceIcon(positive[i].icon),visualValue:weights[i])];
   final graphKey=(cat?.id??'all')+'-'+metric+'-'+months.last+'-'+length.toString();
   return CashewPage(key:widget.pageKey,title:'Аналитика',actions:widget.actions,children:[
    Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -144,7 +159,18 @@ class _StatisticsPageState extends State<StatisticsPage>{
       labelAt:(i)=>i>=0&&i<months.length?label(months[i]):'',formatValue:formatted,formatAxis:compactAxis)),
     const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:8),child:Caption('Пропуски — нет завершённого расчёта или данных услуги.')),
     const SectionTitle('Структура начислений'),
-    const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:8),child:Caption('По услугам, без корректировок. Нажмите на строку для детализации.')),
+    if(pie.isNotEmpty)...[
+     Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:4),child:SegmentedButton<bool>(
+      segments:const [ButtonSegment(value:true,label:Text('Читаемо')),ButtonSegment(value:false,label:Text('Точные доли'))],
+      selected:{balancedPie},onSelectionChanged:(v)=>setState(()=>balancedPie=v.first))),
+     Center(child:CashewPieGraph(data:pie,selected:cat?.id,onSelect:(id)=>setState((){selected=id;mode='cost';}),
+      center:Column(mainAxisSize:MainAxisSize.min,children:[
+       TextFont(text:cat?.name??'Начислено',fontSize:11,maxLines:2,textAlign:TextAlign.center),
+       TextFont(text:exactMoney(cat?.sum??charges),fontSize:14,fontWeight:FontWeight.bold,maxLines:1,autoSizeText:true,minFontSize:8,maxFontSize:14),
+      ]))),
+     if(adjusted)const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:4),child:Caption('Мелкие услуги увеличены до 25% круга. Углы не пропорциональны суммам.')),
+    ],
+    const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:8),child:Caption('Суммы и проценты фактические, без корректировок. Нажмите на сектор или строку.')),
     for(final c in cats)...[
      LedgerRow(leading:ServiceGlyph(icon:c.icon,color:c.color),title:c.name,
       subtitle:charges==BigInt.zero?'0%':NumberFormat('0.#','ru_RU').format(c.sum.toDouble()/charges.toDouble()*100)+'%',
