@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:intl/intl.dart';
 import 'cashew/compat.dart';
+import 'cashew/settingsContainers.dart';
 import 'cashew/categoryIcon.dart';
 import 'cashew/monthSelector.dart';
 import 'cashew/textInput.dart';
@@ -92,15 +93,17 @@ class SectionTitle extends StatelessWidget{
   child:Row(children:[Expanded(child:TextFont(text:title,fontSize:21,fontWeight:FontWeight.bold,maxLines:2)),
    if(action!=null)IconButton(icon:Icon(icon),tooltip:tooltip,onPressed:action)]));
 }
+// All utility menus use the extracted Cashew settings row, not a second style.
 class SettingsRow extends StatelessWidget{
  const SettingsRow({super.key,required this.title,required this.icon,this.subtitle,this.value,this.onTap});
  final String title;final String? subtitle,value;final IconData icon;final VoidCallback? onTap;
- @override Widget build(BuildContext context)=>Tappable(color:Colors.transparent,borderRadius:15,onTap:onTap,
-  child:Padding(padding:const EdgeInsetsDirectional.symmetric(horizontal:18,vertical:11),
-   child:Row(children:[Icon(icon,size:30,color:Theme.of(context).colorScheme.secondary),const SizedBox(width:16),
-    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[TextFont(text:title,fontSize:17,maxLines:2),
-     if(subtitle!=null)Caption(subtitle!)])),if(value!=null)Flexible(child:TextFont(text:value!,fontSize:14,maxLines:2)),
-    if(onTap!=null)const Icon(Symbols.chevron_right_rounded,size:22)])));
+ @override Widget build(BuildContext context)=>SettingsContainer(title:title,description:subtitle,icon:icon,
+  onTap:onTap,enableBorderRadius:true,afterWidget:value==null&&onTap==null?null:ConstrainedBox(
+   constraints:BoxConstraints(maxWidth:MediaQuery.sizeOf(context).width*.35),
+   child:Row(mainAxisSize:MainAxisSize.min,children:[
+    if(value!=null)Flexible(child:TextFont(text:value!,fontSize:14,maxLines:2,textAlign:TextAlign.end)),
+    if(onTap!=null)const Icon(Symbols.chevron_right_rounded,size:22),
+   ])));
 }
 class MonthStrip extends StatelessWidget{
  const MonthStrip({super.key,required this.period,required this.onSelect,required this.onCalendar});
@@ -126,11 +129,11 @@ class AmountBox extends StatelessWidget{
 class CashewNav extends StatelessWidget{
  const CashewNav({super.key,required this.index,required this.onSelect});
  final int index;final ValueChanged<int> onSelect;
- @override Widget build(BuildContext context)=>NavigationBar(animationDuration:const Duration(milliseconds:1000),
+ @override Widget build(BuildContext context)=>Container(decoration:BoxDecoration(boxShadow:[BoxShadow(color:Colors.black.withOpacity(.08),blurRadius:6,offset:const Offset(0,-1))]),child:NavigationBar(animationDuration:const Duration(milliseconds:1000),
   selectedIndex:index,onDestinationSelected:onSelect,destinations:const [
-   NavigationDestination(icon:Icon(Symbols.calculate_rounded),label:'Расчёт'),
-   NavigationDestination(icon:Icon(Symbols.history_rounded),label:'История'),
-   NavigationDestination(icon:Icon(Symbols.bar_chart_rounded),label:'Статистика')]);
+   NavigationDestination(icon:Icon(Symbols.calculate_rounded,size:25),label:'Расчёт',tooltip:''),
+   NavigationDestination(icon:Icon(Symbols.history_rounded,size:25),label:'История',tooltip:''),
+   NavigationDestination(icon:Icon(Symbols.bar_chart_rounded,size:25),label:'Статистика',tooltip:'')]));
 }
 Future<T?> cashewSheet<T>(BuildContext context,String title,Widget Function(BuildContext) body,{String? subtitle}) async {
  return await openBottomSheet(context, Builder(builder:(sheetContext)=>PopupFramework(

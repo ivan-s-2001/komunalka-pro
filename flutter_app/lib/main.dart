@@ -9,6 +9,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'cashew/compat.dart';
 import 'cashew/pageFramework.dart';
+import 'cashew/navigationSidebar.dart';
+import 'periodPicker.dart';
 import 'cashew/openPopup.dart';
 import 'cashew/fadeIndexedStack.dart';
 import 'cashew/textWidgets.dart';
@@ -49,6 +51,12 @@ class _KomunalkaState extends State<Komunalka>{
  final messenger=GlobalKey<ScaffoldMessengerState>();
  final snackbar=GlobalKey<GlobalSnackbarState>();
  final navigator=GlobalKey<NavigatorState>();
+ final pageKeys=List.generate(3,(_)=>GlobalKey<CashewPageState>());
+ void chooseTab(int index){
+  FocusManager.instance.primaryFocus?.unfocus();
+  if(index==tab){pageKeys[index].currentState?.scrollToStart();}
+  else{setState(()=>tab=index);}
+ }
  BuildContext get routeContext=>navigator.currentState!.overlay!.context;
  bool get editable=>period==duePeriod()||unlocked;
  void message(String text)=>snackbar.currentState?.post(SnackbarMessage(title:text,icon:Symbols.info_rounded));
@@ -82,14 +90,10 @@ class _KomunalkaState extends State<Komunalka>{
     return PopScope(canPop:tab==0,onPopInvokedWithResult:(didPop,_) {
      if(!didPop&&tab!=0)setState(()=>tab=0);
     },child:Scaffold(
-     bottomNavigationBar:wide?null:CashewNav(index:tab,onSelect:(v)=>setState(()=>tab=v)),
+     bottomNavigationBar:wide?null:CashewNav(index:tab,onSelect:chooseTab),
      body:SafeArea(top:false,child:Row(children:[
-      if(wide)NavigationRail(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),
-       labelType:NavigationRailLabelType.all,destinations:const [
-        NavigationRailDestination(icon:Icon(Symbols.calculate_rounded),label:Text('Расчёт')),
-        NavigationRailDestination(icon:Icon(Symbols.history_rounded),label:Text('История')),
-        NavigationRailDestination(icon:Icon(Symbols.bar_chart_rounded),label:Text('Статистика'))]),
-      Expanded(child:Column(children:[
+      if(wide)UtilitySidebar(index:tab,onSelect:chooseTab),
+      Expanded(key:const ValueKey('page-stack'),child:Column(children:[
        if(storageError)const Padding(padding:EdgeInsets.all(12),child:Text('Ошибка сохранения. Экспортируйте резервную копию.')),
        Expanded(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:760),child:content)))]))
      ]))));
@@ -98,7 +102,7 @@ class _KomunalkaState extends State<Komunalka>{
  List<Widget> pageActions(BuildContext ctx)=>[IconButton(onPressed:()=>menu(ctx),icon:const Icon(Symbols.more_vert_rounded),tooltip:'Меню')];
  Widget home(BuildContext ctx){
   final meters=calc.lines.where((x)=>x.kind=='meter').toList(),ready=meters.where((x)=>x.usage!=null).length;
-  return CashewPage(key:const PageStorageKey('home'),title:'Квартплата',actions:pageActions(ctx),children:[
+  return CashewPage(key:pageKeys[0],title:'Квартплата',actions:pageActions(ctx),children:[
    MonthStrip(period:period,onSelect:selectPeriod,onCalendar:()=>monthPicker(ctx)),
    AmountBox(calculation:calc,details:detailsPage()),
    if(!editable)Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:6),
@@ -141,17 +145,8 @@ class _KomunalkaState extends State<Komunalka>{
   title:title,description:body,onCancelLabel:'Отмена',onSubmitLabel:'Подтвердить',
   onCancel:()=>Navigator.of(ctx).pop(false),onSubmit:()=>Navigator.of(ctx).pop(true));
  Future<void> monthPicker(BuildContext ctx)async{
-  int year=int.parse(period.substring(0,4));
-  await cashewSheet(ctx,'Расчётный период',(s)=>StatefulBuilder(builder:(s,local)=>Column(children:[
-   Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-    IconButton(onPressed:year>1900?()=>local(()=>year--):null,icon:const Icon(Symbols.chevron_left_rounded)),
-    TextFont(text:year.toString(),fontSize:23,fontWeight:FontWeight.bold),
-    IconButton(onPressed:year<9998?()=>local(()=>year++):null,icon:const Icon(Symbols.chevron_right_rounded))]),
-   GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:3,childAspectRatio:2.1,
-    children:[for(var i=1;i<=12;i++)Padding(padding:const EdgeInsets.all(4),child:Tappable(borderRadius:15,
-     color:period==periodOf(DateTime(year,i))?Theme.of(s).colorScheme.secondaryContainer:Colors.transparent,
-     onTap:(){selectPeriod(periodOf(DateTime(year,i)));Navigator.pop(s);},child:Center(child:TextFont(text:shortMonths[i-1],fontSize:16))))])
-  ])));
+  final p=await pickPeriod(ctx,period,saved:ledger.periods.values.where((c)=>c.hasInput).map((c)=>c.period));
+  if(p!=null&&mounted)selectPeriod(p);
  }
  Widget meterFields(Charge c,StateSetter local){
   void change(VoidCallback f){update(f);local((){});}
@@ -222,8 +217,8 @@ class _KomunalkaState extends State<Komunalka>{
    TextButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:text));message('Расчёт скопирован');},
     icon:const Icon(Symbols.content_copy_rounded),label:const Text('Копировать текст'))]));
  }
- Widget history(BuildContext ctx)=>HistoryPage(ledger:ledger,selectedPeriod:period,onOpen:selectPeriod,actions:pageActions(ctx),onMessage:message);
- Widget statistics(BuildContext ctx)=>StatisticsPage(ledger:ledger,actions:pageActions(ctx),onPeriod:selectPeriod);
+ Widget history(BuildContext ctx)=>HistoryPage(ledger:ledger,selectedPeriod:period,onOpen:selectPeriod,actions:pageActions(ctx),onMessage:message,pageKey:pageKeys[1]);
+ Widget statistics(BuildContext ctx)=>StatisticsPage(ledger:ledger,actions:pageActions(ctx),onPeriod:selectPeriod,pageKey:pageKeys[2]);
  Future<void> finishOnboarding(Ledger next)async{
   if(widget.prefs!=null&&!(await widget.prefs!.setString(storageKey,next.encode())))throw StateError('Не удалось сохранить данные');
   if(mounted)setState((){ledger=next;period=duePeriod();calc=ledger.open(period);onboarding=false;tab=0;unlocked=false;});

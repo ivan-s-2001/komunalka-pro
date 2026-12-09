@@ -17,10 +17,18 @@ class CashewPage extends StatefulWidget {
  final bool backButton,largeHeader,scrollToTop,allowDismiss;
  final EdgeInsetsGeometry padding;
  final VoidCallback? onBack,onDismiss;
- @override State<CashewPage> createState()=>_CashewPageState();
+ @override CashewPageState createState()=>CashewPageState();
 }
-class _CashewPageState extends State<CashewPage> with TickerProviderStateMixin {
+class CashewPageState extends State<CashewPage> with TickerProviderStateMixin {
  final scroll=ScrollController();
+ final nestedKey=GlobalKey<NestedScrollViewState>();
+ Future<void> scrollToStart() async {
+  final duration=Duration(milliseconds:getPlatform()==PlatformOS.isIOS?240:1200);
+  final curve=getPlatform()==PlatformOS.isIOS?Curves.easeInOut:Curves.elasticOut;
+  final inner=nestedKey.currentState?.innerController;
+  if(inner!=null&&inner.hasClients){await inner.animateTo(0,duration:duration,curve:curve);}
+  if(mounted&&scroll.hasClients){await scroll.animateTo(0,duration:duration,curve:curve);}
+ }
  late final AnimationController opacity=AnimationController(vsync:this,value:.5);
  late final AnimationController shift=AnimationController(vsync:this,value:0);
  late final AnimationController drag=AnimationController(vsync:this,duration:const Duration(milliseconds:1000));
@@ -59,7 +67,7 @@ class _CashewPageState extends State<CashewPage> with TickerProviderStateMixin {
     expandedHeight:widget.largeHeader?null:56,actions:widget.actions,subtitle:widget.subtitle,
     subtitleSize:widget.subtitle==null?null:18,
     centeredTitleSmall:widget.largeHeader?null:false);
-  final view=widget.nestedBody!=null?NestedScrollView(controller:scroll,headerSliverBuilder:(_,__)=>[header],body:widget.nestedBody!):CustomScrollView(controller:scroll,slivers:[
+  final view=widget.nestedBody!=null?NestedScrollView(key:nestedKey,controller:scroll,headerSliverBuilder:(_,__)=>[header],body:widget.nestedBody!):CustomScrollView(controller:scroll,slivers:[
    header,
    SliverPadding(padding:widget.padding,sliver:SliverList(delegate:SliverChildListDelegate(widget.children))),
    ...widget.slivers,
@@ -73,8 +81,7 @@ class _CashewPageState extends State<CashewPage> with TickerProviderStateMixin {
      Positioned.fill(child:view),
      if(widget.scrollToTop)Positioned(bottom:12,right:14,child:FadeTransition(opacity:top,
       child:AnimatedBuilder(animation:top,builder:(c,child)=>IgnorePointer(ignoring:top.value<.1,child:child),
-       child:FloatingActionButton.small(heroTag:null,onPressed:()=>scroll.animateTo(0,
-        duration:const Duration(milliseconds:1200),curve:Curves.elasticOut),tooltip:'Наверх',child:const Icon(Symbols.arrow_upward_rounded))))),
+       child:FloatingActionButton.small(heroTag:null,onPressed:scrollToStart,tooltip:'Наверх',child:const Icon(Symbols.arrow_upward_rounded))))),
     ])),if(widget.footer!=null)widget.footer!])));
  }
 }

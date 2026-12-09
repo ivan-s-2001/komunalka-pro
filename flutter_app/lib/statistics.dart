@@ -30,10 +30,11 @@ class StatCategory{
  BigInt sum=BigInt.zero;
 }
 class StatisticsPage extends StatefulWidget {
- const StatisticsPage({super.key,required this.ledger,required this.actions,required this.onPeriod});
+ const StatisticsPage({super.key,required this.ledger,required this.actions,required this.onPeriod,this.pageKey});
  final Ledger ledger;
  final List<Widget> actions;
  final ValueChanged<String> onPeriod;
+ final GlobalKey<CashewPageState>? pageKey;
  @override State<StatisticsPage> createState()=>_StatisticsPageState();
 }
 class _StatisticsPageState extends State<StatisticsPage>{
@@ -113,7 +114,7 @@ class _StatisticsPageState extends State<StatisticsPage>{
   final initial=[for(var i=0;i<values.length;i++)makeGroupData(i,0,0,values[i]==null?Colors.transparent:color)];
   final pie=[for(final c in cats)if(c.sum>BigInt.zero)PieSlice(c.id,c.name,c.sum.toDouble(),Color(c.color),serviceIcon(c.icon))];
   final graphKey=(cat?.id??'all')+'-'+metric+'-'+months.last+'-'+length.toString();
-  return CashewPage(title:'Статистика',actions:widget.actions,children:[
+  return CashewPage(key:widget.pageKey,title:'Статистика',actions:widget.actions,children:[
    Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     SegmentedButton<int>(segments:const [ButtonSegment(value:3,label:Text('3 мес.')),ButtonSegment(value:6,label:Text('6 мес.')),ButtonSegment(value:12,label:Text('Год'))],
       selected:{length},onSelectionChanged:(v)=>setState(()=>length=v.first)),

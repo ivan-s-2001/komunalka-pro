@@ -11,6 +11,7 @@ import 'cashew/tappable.dart';
 import 'cashew/countNumber.dart';
 import 'domain.dart';
 import 'ui.dart';
+import 'periodPicker.dart';
 
 int monthIndex(String p)=>(int.parse(p.substring(0,4))-1900)*12+int.parse(p.substring(5))-1;
 String monthAt(int i)=>(1900+i~/12).toString()+'-'+(i%12+1).toString().padLeft(2,'0');
@@ -57,8 +58,8 @@ String historyReport(Calculation c)=>[
 ].join('\n');
 
 class HistoryPage extends StatefulWidget{
- const HistoryPage({super.key,required this.ledger,required this.selectedPeriod,required this.onOpen,required this.actions,this.onMessage});
- final Ledger ledger;final String selectedPeriod;final ValueChanged<String> onOpen;final List<Widget> actions;final ValueChanged<String>? onMessage;
+ const HistoryPage({super.key,required this.ledger,required this.selectedPeriod,required this.onOpen,required this.actions,this.onMessage,this.pageKey});
+ final Ledger ledger;final String selectedPeriod;final ValueChanged<String> onOpen;final List<Widget> actions;final ValueChanged<String>? onMessage;final GlobalKey<CashewPageState>? pageKey;
  @override State<HistoryPage> createState()=>_HistoryPageState();
 }
 class _HistoryPageState extends State<HistoryPage>{
@@ -79,20 +80,7 @@ class _HistoryPageState extends State<HistoryPage>{
  }
  @override void dispose(){pages.dispose();super.dispose();}
  Future<void> calendar()async{
-  final keys=widget.ledger.periods.values.where((c)=>c.hasInput).map((c)=>c.period).toSet().toList()..sort((a,b)=>b.compareTo(a));
-  int year=int.parse(period.substring(0,4));
-  final result=await cashewSheet<String>(context,'Расчётный период',(ctx)=>StatefulBuilder(builder:(ctx,local)=>Column(children:[
-   Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-    IconButton(onPressed:year>1900?()=>local(()=>year--):null,icon:const Icon(Symbols.chevron_left_rounded)),
-    TextFont(text:year.toString(),fontSize:23,fontWeight:FontWeight.bold),
-    IconButton(onPressed:year<9999?()=>local(()=>year++):null,icon:const Icon(Symbols.chevron_right_rounded))]),
-   GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:3,childAspectRatio:2.1,children:[
-    for(int i=1;i<=12;i++)if(year!=9999||i!=12)Padding(padding:const EdgeInsets.all(4),child:Tappable(borderRadius:12,
-     color:periodOf(DateTime(year,i))==period?Theme.of(ctx).colorScheme.secondaryContainer:Colors.transparent,
-     onTap:()=>Navigator.pop(ctx,periodOf(DateTime(year,i))),child:Center(child:TextFont(text:shortMonths[i-1],fontSize:15))))]),
-   if(keys.isNotEmpty)...[const Divider(),const TextFont(text:'Сохранённые месяцы',fontSize:17,fontWeight:FontWeight.bold),
-    for(final p in keys)SettingsRow(title:monthName(p),icon:Symbols.calendar_month_rounded,onTap:()=>Navigator.pop(ctx,p))],
-  ])));
+  final result=await pickPeriod(context,period,saved:widget.ledger.periods.values.where((c)=>c.hasInput).map((c)=>c.period));
   if(result!=null&&mounted)go(result);
  }
  Future<void> chooseFilters()async{
@@ -111,7 +99,7 @@ class _HistoryPageState extends State<HistoryPage>{
  }
  @override Widget build(BuildContext context){
   final any=widget.ledger.periods.values.any((c)=>c.hasInput);
-  return CashewPage(title:'История',scrollToTop:false,
+  return CashewPage(key:widget.pageKey,title:'История',scrollToTop:false,
    actions:[IconButton(tooltip:'Фильтры',isSelected:filters.active,onPressed:chooseFilters,icon:const Icon(Symbols.filter_alt_rounded)),
     IconButton(tooltip:'Поиск расчётов',onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>HistorySearch(
      ledger:widget.ledger,initial:filters,onOpen:(p){Navigator.of(context).pop();widget.onOpen(p);}))),icon:const Icon(Symbols.search_rounded)),...widget.actions],
