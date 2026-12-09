@@ -90,7 +90,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
             if(onBackButton!=null){onBackButton!();}else{Navigator.maybePop(context);}
           },icon:Icon(getPlatform()==PlatformOS.isIOS?Symbols.chevron_left_rounded:Symbols.arrow_back_rounded),
         ):null,
-        title:titleWidget??TextFont(text:title,fontSize:22,fontWeight:FontWeight.bold,maxLines:1,
+        title:titleWidget??TextFont(text:title,fontSize:21,fontWeight:FontWeight.w600,maxLines:1,
           textColor:textColor??theme.colorScheme.onSurface),
         actions:actions, bottom:bottom,
       );
@@ -123,7 +123,9 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
                 ),
               ),
             )
-          : Container(),
+          : null,
+      automaticallyImplyLeading:false,
+      elevation:0,scrolledUnderElevation:0,
       backgroundColor: calculateAppBarBGColor(
         context: context,
         appBarBackgroundColor: appBarBackgroundColor,
@@ -150,6 +152,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
         percent = percent.clamp(0.0,1.0).toDouble();
         String titleString = capitalizeTitle ? title : title;
         return FlexibleSpaceBar(
+          expandedTitleScale:1.13,
           centerTitle: centeredTitleWithDefault,
           titlePadding: EdgeInsetsDirectional.only(start:18,end:18+(actions?.length??0)*48*percent,bottom:15),
           title: MediaQuery(
@@ -169,7 +172,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
                       -(subtitleSize ?? 0) * (1 - percent) + -0.5 * percent,
                     ),
               child: Transform.scale(
-                scale: percent * 0.15 + 1,
+                scale: 1,
                 child: titleWidget ??
                     AnimatedSizeSwitcher(
                       child: TextFont(
@@ -541,13 +544,13 @@ double getExpandedHeaderHeight(
   double minHeaderHeight = getPlatform() == PlatformOS.isIOS
       ? isHomePageSpace == true
           ? 0
-          : 100
-      : 110;
+          : 88
+      : 88;
   double maxHeaderHeight = getPlatform() == PlatformOS.isIOS
       ? isHomePageSpace == true
           ? 0
-          : 100
-      : 200;
+          : 104
+      : 104;
 
   if (height >= MAX_HEIGHT_FOR_HEADER &&
       appStateSettings["forceSmallHeader"] != true) {

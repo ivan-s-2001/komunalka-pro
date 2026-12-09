@@ -131,17 +131,16 @@ class _StatisticsPageState extends State<StatisticsPage>{
   final adjusted=positive.asMap().entries.any((e)=>(weights[e.key]-e.value.sum.toDouble()).abs()>.0001);
   final pie=[for(var i=0;i<positive.length;i++)PieSlice(positive[i].id,positive[i].name,positive[i].sum.toDouble(),Color(positive[i].color),serviceIcon(positive[i].icon),visualValue:weights[i])];
   final graphKey=(cat?.id??'all')+'-'+metric+'-'+months.last+'-'+length.toString();
-  return CashewPage(key:widget.pageKey,title:'Аналитика',actions:widget.actions,children:[
+  return CashewPage(largeHeader:false,key:widget.pageKey,title:'Аналитика',actions:widget.actions,children:[
    Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     SegmentedButton<int>(segments:const [ButtonSegment(value:3,label:Text('3 мес.')),ButtonSegment(value:6,label:Text('6 мес.')),ButtonSegment(value:12,label:Text('Год'))],
       selected:{length},onSelectionChanged:(v)=>setState(()=>length=v.first)),
     const SizedBox(height:8),
     Tappable(color:Colors.transparent,borderRadius:12,onTap:count>0||widget.ledger.periods.values.any((c)=>c.calculated)?periodPicker:null,child:Padding(padding:const EdgeInsets.symmetric(vertical:10),
      child:Row(children:[Expanded(child:Caption(monthName(months.first)+' — '+monthName(months.last))),const Icon(Symbols.calendar_month_rounded,size:20)]))),
-    const SizedBox(height:8),Caption('Завершено '+count.toString()+' из '+months.length.toString()+' расчётов'),
-    TextFont(text:exactMoney(total),fontSize:35,fontWeight:FontWeight.bold,maxLines:1,autoSizeText:true,minFontSize:18,maxFontSize:35),
-    Caption('Итого за период, с корректировками'+(count==0?'':' · В среднем '+exactMoney(total~/BigInt.from(count))+' / мес.')),
    ])),
+   LedgerSummary(amount:exactMoney(total),label:'Итого за период',subtitle:count==0?'Нет расчётов':'В среднем '+exactMoney(total~/BigInt.from(count))+' / мес.'),
+   Padding(padding:const EdgeInsets.fromLTRB(18,8,18,0),child:Caption('Завершено '+count.toString()+' из '+months.length.toString()+' расчётов')),
    if(spent!=BigInt.zero||returned!=BigInt.zero||credits!=BigInt.zero)...[
     const SectionTitle('Разовые расходы'),
     SettingsRow(title:'Расходы',icon:Symbols.construction_rounded,value:exactMoney(spent)),
@@ -167,7 +166,7 @@ class _StatisticsPageState extends State<StatisticsPage>{
     else SizedBox(height:215,child:CashewLineGraph(key:ValueKey('line-'+graphKey),
       spots:segments,maxPair:Pair((months.length-1).toDouble(),max),minPair:Pair(0,0),color:color,enableTouch:true,
       labelAt:(i)=>i>=0&&i<months.length?label(months[i]):'',formatValue:formatted,formatAxis:compactAxis)),
-    const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:8),child:Caption('Пропуски — нет завершённого расчёта или данных услуги.')),
+
     const SectionTitle('Структура начислений'),
     if(pie.isNotEmpty)...[
      Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:4),child:SegmentedButton<bool>(
@@ -180,15 +179,11 @@ class _StatisticsPageState extends State<StatisticsPage>{
       ]))),
      if(adjusted)const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:4),child:Caption('Размеры секторов скорректированы')),
     ],
-    const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:8),child:Caption('Без корректировок')),
+
     for(final c in cats)...[
      LedgerRow(leading:ServiceGlyph(icon:c.icon,color:c.color),title:c.name,
       subtitle:charges==BigInt.zero?'0%':NumberFormat('0.#','ru_RU').format(c.sum.toDouble()/charges.toDouble()*100)+'%',
       value:exactMoney(c.sum),selected:c.id==cat?.id,onTap:()=>select(c.id)),
-     Padding(padding:const EdgeInsetsDirectional.fromSTEB(62,0,20,8),child:ClipRRect(
-      borderRadius:BorderRadius.circular(6),child:LinearProgressIndicator(
-       value:charges==BigInt.zero?0:(c.sum.toDouble()/charges.toDouble()).clamp(0.0,1.0).toDouble(),
-       minHeight:6,color:Color(c.color)))),
     ],
     const SectionTitle('По месяцам'),
     for(var i=months.length-1;i>=0;i--)SettingsRow(title:monthName(months[i]),icon:Symbols.calendar_month_rounded,

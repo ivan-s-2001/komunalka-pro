@@ -43,23 +43,49 @@ IconData serviceIcon(String key)=>serviceIcons[key]??Symbols.category_rounded;
 ThemeData cashewTheme(Color accent,Brightness b){
  final light=b==Brightness.light;
  // Cashew colors.dart getColorScheme / getLightTheme / getDarkTheme.
- final bg=light?lightenPastel(accent,amount:.91):darkenPastel(accent,amount:.92);
- final scheme=ColorScheme.fromSeed(seedColor:accent,brightness:b,background:bg);
- final nav=light?lightenPastel(scheme.secondaryContainer,amount:.4):darkenPastel(scheme.secondaryContainer,amount:.45);
+ final bg=light?Color.alphaBlend(accent.withOpacity(.025),const Color(0xfffafafa)):Color.alphaBlend(accent.withOpacity(.035),const Color(0xff151618));
+ final scheme=ColorScheme.fromSeed(seedColor:accent,brightness:b,background:bg,surface:bg);
+ final nav=light?Color.alphaBlend(accent.withOpacity(.035),const Color(0xfff4f4f5)):const Color(0xff202124);
  return ThemeData(useMaterial3:true,colorScheme:scheme,scaffoldBackgroundColor:bg,
    typography:Typography.material2014(),fontFamily:'Inter',fontFamilyFallback:const ['Roboto'],
    applyElevationOverlayColor:false,
    appBarTheme:AppBarTheme(backgroundColor:bg,surfaceTintColor:Colors.transparent,elevation:0,scrolledUnderElevation:0),
    splashColor:darkenPastel(lightenPastel(accent,amount:light ? .8 : .86),amount:light ? .2 : .1).withOpacity(light ? .5 : .2),
-   navigationBarTheme:NavigationBarThemeData(backgroundColor:nav,surfaceTintColor:Colors.transparent,
+   floatingActionButtonTheme:FloatingActionButtonThemeData(backgroundColor:scheme.primaryContainer,foregroundColor:scheme.onPrimaryContainer,elevation:0,focusElevation:0,hoverElevation:0,highlightElevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
+   segmentedButtonTheme:SegmentedButtonThemeData(style:ButtonStyle(visualDensity:VisualDensity.standard,side:WidgetStatePropertyAll(BorderSide(color:scheme.outlineVariant)),shape:WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),backgroundColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?scheme.secondaryContainer:Colors.transparent))),
+   navigationBarTheme:NavigationBarThemeData(height:68,backgroundColor:nav,surfaceTintColor:Colors.transparent,
      indicatorColor:light?lightenPastel(scheme.primary,amount:.6):darkenPastel(scheme.primary,amount:.6),
-     labelTextStyle:WidgetStateProperty.resolveWith((states)=>TextStyle(fontSize:13,
+     labelTextStyle:WidgetStateProperty.resolveWith((states)=>TextStyle(fontSize:11.5,
        fontWeight:states.contains(WidgetState.selected)?FontWeight.bold:FontWeight.normal)),
      labelBehavior:NavigationDestinationLabelBehavior.alwaysShow),
    dividerTheme:DividerThemeData(color:light?const Color(0x0f000000):const Color(0x13ffffff)),
-   inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:light?lightenPastel(accent,amount:.94):darkenPastel(accent,amount:.8),
-      border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none),
-      contentPadding:const EdgeInsetsDirectional.fromSTEB(18,18,17,15)));
+   inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:light?Color.alphaBlend(accent.withOpacity(.045),const Color(0xffeeeeef)):const Color(0xff282a2d),
+      border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none),
+      contentPadding:const EdgeInsetsDirectional.symmetric(horizontal:16,vertical:16)));
+}
+class LedgerSurface extends StatelessWidget{
+ const LedgerSurface({super.key,required this.child,this.onTap,this.padding=const EdgeInsets.all(16),this.margin=const EdgeInsets.symmetric(horizontal:18)});
+ final Widget child;
+ final VoidCallback? onTap;
+ final EdgeInsetsGeometry padding,margin;
+ @override Widget build(BuildContext context){
+  final theme=Theme.of(context);
+  final color=theme.brightness==Brightness.light?Color.alphaBlend(theme.colorScheme.primary.withOpacity(.035),Colors.white):const Color(0xff222427);
+  return Padding(padding:margin,child:Tappable(color:color,borderRadius:18,onTap:onTap,child:Padding(padding:padding,child:child)));
+ }
+}
+class LedgerSummary extends StatelessWidget{
+ const LedgerSummary({super.key,required this.amount,this.subtitle='',this.label='',this.trailing});
+ final String amount,subtitle,label;
+ final Widget? trailing;
+ @override Widget build(BuildContext context)=>LedgerSurface(child:Row(children:[
+  Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   if(label.isNotEmpty)...[Caption(label),const SizedBox(height:6)],
+   TextFont(text:amount,fontSize:30,fontWeight:FontWeight.bold,autoSizeText:true,minFontSize:16,maxFontSize:30,maxLines:1),
+   if(subtitle.isNotEmpty)...[const SizedBox(height:6),Caption(subtitle)],
+  ])),
+  if(trailing!=null)...[const SizedBox(width:12),trailing!],
+ ]));
 }
 class Caption extends StatelessWidget{
  const Caption(this.text,{super.key,this.size=13});
@@ -84,8 +110,10 @@ String chargeSummary(Charge c){
 
 /// One interaction and layout contract for amount-bearing rows.
 class LedgerRow extends StatelessWidget{
- const LedgerRow({super.key,required this.leading,required this.title,required this.value,this.subtitle='',this.trailingSubtitle='',this.onTap,this.onLongPress,this.selected=false,this.compact=false});
+ const LedgerRow({super.key,required this.leading,required this.title,required this.value,this.subtitle='',this.trailingSubtitle='',this.onTap,this.onLongPress,this.selected=false,this.compact=false,this.trailing,this.valueColor});
  final Widget leading;
+ final Widget? trailing;
+ final Color? valueColor;
  final String title,value,subtitle,trailingSubtitle;
  final VoidCallback? onTap,onLongPress;
  final bool selected,compact;
@@ -97,16 +125,16 @@ class LedgerRow extends StatelessWidget{
     leading,const SizedBox(width:12),
     Expanded(child:LayoutBuilder(builder:(ctx,constraints)=>Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      TextFont(text:title,fontSize:compact?15:17,maxLines:compact?1:3,fontWeight:FontWeight.w500),
+      TextFont(text:title,fontSize:compact?15:16,maxLines:compact?1:3,fontWeight:FontWeight.w500),
       if(subtitle.isNotEmpty)...[const SizedBox(height:3),Caption(subtitle,size:12)],
      ])),
      const SizedBox(width:8),
      ConstrainedBox(constraints:BoxConstraints(maxWidth:constraints.maxWidth*.49),child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
-      TextFont(text:value,fontSize:compact?15:18,fontWeight:FontWeight.bold,autoSizeText:true,minFontSize:10,maxFontSize:compact?15:18,maxLines:1,textAlign:TextAlign.end),
+      TextFont(text:value,fontSize:compact?15:16,fontWeight:FontWeight.w600,textColor:valueColor,autoSizeText:true,minFontSize:10,maxFontSize:compact?15:16,maxLines:1,textAlign:TextAlign.end),
       if(trailingSubtitle.isNotEmpty)...[const SizedBox(height:3),TextFont(text:trailingSubtitle,fontSize:11,maxLines:2,textAlign:TextAlign.end,textColor:getColor(context,'textLight'))],
      ])),
     ]))),
-    if(onTap!=null)...[const SizedBox(width:4),const Icon(Symbols.chevron_right_rounded,size:18)],
+    if(trailing!=null)...[const SizedBox(width:6),trailing!]else if(onTap!=null)...[const SizedBox(width:6),Icon(Symbols.chevron_right_rounded,size:18,color:Theme.of(context).colorScheme.onSurfaceVariant)],
    ])))));
 }
 class ChargeRow extends StatelessWidget{
@@ -122,7 +150,7 @@ class SectionTitle extends StatelessWidget{
  final List<Widget> actions;
  final bool compact;final VoidCallback? action;final IconData icon;
  @override Widget build(BuildContext context)=>Padding(padding:EdgeInsetsDirectional.fromSTEB(18,compact?4:16,12,compact?4:8),
-  child:Row(children:[Expanded(child:TextFont(text:title,fontSize:21,fontWeight:FontWeight.bold,maxLines:2)),
+  child:Row(children:[Expanded(child:TextFont(text:title,fontSize:19,fontWeight:FontWeight.w600,maxLines:2)),
    ...actions,if(action!=null)IconButton(icon:Icon(icon),tooltip:tooltip,onPressed:action)]));
 }
 // All utility menus use the extracted Cashew settings row, not a second style.

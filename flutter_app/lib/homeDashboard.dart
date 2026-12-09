@@ -17,7 +17,7 @@ class HomeMonthCard extends StatelessWidget{
  @override Widget build(BuildContext context){
   final complete=calc.calculated;
   final scheme=Theme.of(context).colorScheme;
-  final background=dynamicPastel(context,scheme.secondaryContainer,amountLight:.25,amountDark:.4);
+  final background=Theme.of(context).brightness==Brightness.light?Color.alphaBlend(scheme.primary.withOpacity(.035),Colors.white):const Color(0xff222427);
   final month=Row(children:[
    IconButton(tooltip:'Предыдущий месяц',onPressed:()=>step(-1),icon:const Icon(Symbols.chevron_left_rounded)),
    Expanded(child:Tappable(color:Colors.transparent,borderRadius:20,onTap:onCalendar,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
@@ -60,19 +60,14 @@ class HomeTrend extends StatelessWidget{
   final diff=before!=null&&now!=null?now-before:null;
   Widget bar(int? v)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:6),child:Align(
    alignment:Alignment.bottomCenter,child:Container(height:v==null?0:(v/max*58).clamp(2.0,58.0).toDouble(),
-    decoration:BoxDecoration(color:scheme.primary.withOpacity(.7),borderRadius:BorderRadius.circular(5))),
+    decoration:BoxDecoration(color:scheme.primary.withOpacity(v==now ? .8 : .42),borderRadius:BorderRadius.circular(5))),
   )));
-  return Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:4),child:Tappable(
-   borderRadius:18,color:getColor(context,'lightDarkAccentHeavyLight'),onTap:onTap,child:Padding(
-    padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-     Row(children:[const Expanded(child:Caption('6 месяцев')),if(diff!=null)Flexible(child:TextFont(text:(diff>0?'+':'')+money(diff),fontSize:14,fontWeight:FontWeight.bold,maxLines:1))]),
-     if(diff!=null&&before!=null&&before>0)Caption((diff>0?'+':'')+(diff/before*100).toStringAsFixed(1).replaceAll('.',',')+'%'),
+  return LedgerSurface(onTap:onTap,padding:const EdgeInsets.all(12),margin:const EdgeInsets.symmetric(horizontal:18,vertical:4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Row(children:[Expanded(child:Caption(diff!=null&&before!=null&&before>0?(diff>0?'+':'')+(diff/before*100).toStringAsFixed(1).replaceAll('.',',')+'% к прошлому месяцу':'6 месяцев')),if(diff!=null)Flexible(child:TextFont(text:(diff>0?'+':'')+money(diff),fontSize:14,fontWeight:FontWeight.w600,maxLines:1))]),
      const SizedBox(height:4),
      if(known.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(14),child:Caption('Нет данных')))
      else SizedBox(height:58,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[for(final v in values)bar(v)])),
      const SizedBox(height:8),Row(children:[for(final p in months)Expanded(child:TextFont(text:shortMonths[int.parse(p.substring(5))-1],fontSize:11,textAlign:TextAlign.center,maxLines:1))]),
-    ]),
-   ),
-  ));
+    ]));
  }
 }

@@ -19,7 +19,7 @@ class SettingsPage extends StatefulWidget{
 class _SettingsPageState extends State<SettingsPage>{
  Ledger get l=>widget.ledger;
  void change(){widget.onChange();if(mounted)setState((){});}
- @override Widget build(BuildContext context)=>Scaffold(body:CashewPage(title:'Настройки',backButton:true,allowDismiss:true,children:[
+ @override Widget build(BuildContext context)=>Scaffold(body:CashewPage(largeHeader:false,title:'Настройки',backButton:true,allowDismiss:true,children:[
   const SettingsHeader(title:'Тема'),
   SettingsContainer(title:'Оформление',description:themeNames[l.theme],icon:Symbols.dark_mode_rounded,onTap:()async{
    await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>AppearancePage(ledger:l,onChange:change)));
@@ -28,15 +28,13 @@ class _SettingsPageState extends State<SettingsPage>{
   SettingsContainer(title:'Акцентный цвет',icon:Symbols.palette_rounded,afterWidget:Container(width:26,height:26,decoration:BoxDecoration(color:Color(l.accent),shape:BoxShape.circle)),
    onTap:()async{await chooseAccent(context,l,change);}),
   const SettingsHeader(title:'Интерфейс'),
-  SettingsContainer(title:'Анимация сумм',description:'Плавное изменение числовых значений',icon:Symbols.animation_rounded,
+  SettingsContainer(title:'Анимация сумм',icon:Symbols.animation_rounded,
    onTap:(){l.numberAnimation=!l.numberAnimation;change();},afterWidget:Switch(value:l.numberAnimation,onChanged:(v){l.numberAnimation=v;change();})),
-  SettingsContainer(title:'Компактные заголовки',description:'Уменьшить заголовки страниц',icon:Symbols.title_rounded,
-   onTap:(){l.compactHeaders=!l.compactHeaders;change();},afterWidget:Switch(value:l.compactHeaders,onChanged:(v){l.compactHeaders=v;change();})),
-  SettingsContainer(title:'Вибрация при закрытии',description:'Тактильная обратная связь при жестах',icon:Symbols.vibration_rounded,
+  SettingsContainer(title:'Вибрация при закрытии',icon:Symbols.vibration_rounded,
    onTap:(){l.closeHaptics=!l.closeHaptics;change();},afterWidget:Switch(value:l.closeHaptics,onChanged:(v){l.closeHaptics=v;change();})),
   const SettingsHeader(title:'Приложение'),
   SettingsContainer(title:'О приложении',description:'Лицензии и версия',icon:Symbols.info_rounded,onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>Scaffold(
-   body:CashewPage(title:'О приложении',backButton:true,allowDismiss:true,padding:const EdgeInsets.all(18),children:[
+   body:CashewPage(largeHeader:false,title:'О приложении',backButton:true,allowDismiss:true,padding:const EdgeInsets.all(18),children:[
     const TextFont(text:'Квартплата',fontSize:25,fontWeight:FontWeight.bold),
     const Caption('Экспериментальная Flutter-версия · 0.1.0'),
     const SizedBox(height:20),const Caption('Использует компоненты Cashew — James Kokoska и участники проекта. GPL-3.0.'),
@@ -58,7 +56,7 @@ class AppearancePage extends StatefulWidget{
 }
 class _AppearancePageState extends State<AppearancePage>{
  void change(){widget.onChange();if(mounted)setState((){});}
- @override Widget build(BuildContext context)=>Scaffold(body:CashewPage(title:'Оформление',backButton:true,allowDismiss:true,children:[
+ @override Widget build(BuildContext context)=>Scaffold(body:CashewPage(largeHeader:false,title:'Оформление',backButton:true,allowDismiss:true,children:[
   const SettingsHeader(title:'Тема'),
   for(final entry in themeNames.entries)SettingsContainer(title:entry.value,icon:entry.key=='system'?Symbols.brightness_auto_rounded:entry.key=='light'?Symbols.light_mode_rounded:Symbols.dark_mode_rounded,
    onTap:(){widget.ledger.theme=entry.key;change();},afterWidget:Radio<String>(value:entry.key,groupValue:widget.ledger.theme,onChanged:(v){widget.ledger.theme=v!;change();})),

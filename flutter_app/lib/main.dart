@@ -146,15 +146,11 @@ class _KomunalkaState extends State<Komunalka>{
  Future<void> openCalculation(BuildContext ctx)async{
   await Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>StatefulBuilder(builder:(route,local){
    Future<void> refresh(Future<void> Function() action)async{await action();if(route.mounted)local((){});}
-   final page=CashewPage(title:monthName(period),backButton:true,allowDismiss:true,actions:[
+   final page=CashewPage(largeHeader:false,title:monthName(period),backButton:true,allowDismiss:true,actions:[
     IconButton(tooltip:'Поделиться расчётом',onPressed:calc.calculated?()=>report(route):null,icon:const Icon(Symbols.share_rounded)),
    ],children:[
-    Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-     Caption(dateLabel(calc.start)+' — '+dateLabel(calc.end)),
-     TextFont(text:money(calc.total),fontSize:29,fontWeight:FontWeight.bold),
-     if(!calc.calculated)const Caption('Черновик'),
-    ])),
-    if(!editable)SettingsRow(title:'Исторический расчёт',subtitle:'Изменения требуют подтверждения',icon:Symbols.lock_rounded,onTap:()=>refresh(()=>unlock(route))),
+    LedgerSummary(amount:money(calc.total),label:dateLabel(calc.start)+' — '+dateLabel(calc.end),subtitle:calc.calculated?'':'Черновик'),
+    if(!editable)SettingsRow(title:'Исторический расчёт',icon:Symbols.lock_rounded,onTap:()=>refresh(()=>unlock(route))),
     SectionTitle('Начисления',action:calc.lines.any((c)=>c.kind=='meter')?()=>refresh(()=>readings(route)):null,tooltip:'Ввести показания'),
     if(calc.lines.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Primary('Добавить услугу',()=>refresh(()=>services(route)))),
     for(final c in calc.lines)ChargeRow(line:c,subtitle:chargeSummary(c),value:money(c.amount),onTap:()=>refresh(()=>lineSheet(route,c))),
@@ -165,7 +161,7 @@ class _KomunalkaState extends State<Komunalka>{
     for(var i=0;i<calc.adjustments.length;i++)SettingsRow(title:calc.adjustments[i].name,icon:Symbols.receipt_long_rounded,value:money(calc.adjustments[i].kopecks),onTap:editable?()=>refresh(()=>adjust(route,index:i)):null),
     if(editable)SettingsRow(title:'Добавить корректировку',icon:Symbols.add_rounded,onTap:()=>refresh(()=>adjust(route))),
     if(calc.unusedCredit>0)Padding(padding:const EdgeInsets.all(18),child:Caption('Неиспользованный зачёт: '+money(calc.unusedCredit))),
-    SettingsRow(title:'Заметка',subtitle:calc.note.isEmpty?'Добавить комментарий':calc.note,icon:Symbols.edit_note_rounded,onTap:()=>refresh(()=>editNote(route))),
+    SettingsRow(title:'Заметка',subtitle:calc.note.isEmpty?null:calc.note,icon:Symbols.edit_note_rounded,onTap:()=>refresh(()=>editNote(route))),
     const SizedBox(height:24),
    ]);
    return Scaffold(body:page);
@@ -189,7 +185,7 @@ class _KomunalkaState extends State<Komunalka>{
   await Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>StatefulBuilder(builder:(route,local){
    Widget row(String title,IconData icon,bool value,ValueChanged<bool> changed)=>SettingsContainer(title:title,icon:icon,
     onTap:(){update(()=>changed(!value));local((){});},afterWidget:Switch(value:value,onChanged:(v){update(()=>changed(v));local((){});}));
-   return Scaffold(body:CashewPage(title:'Настройка главной',backButton:true,children:[
+   return Scaffold(body:CashewPage(largeHeader:false,title:'Настройка главной',backButton:true,children:[
     const SettingsHeader(title:'Блоки главной страницы'),
     row('Динамика',Symbols.bar_chart_rounded,ledger.showHomeGraph,(v)=>ledger.showHomeGraph=v),
    ]));
@@ -229,8 +225,8 @@ class _KomunalkaState extends State<Komunalka>{
     const SizedBox(width:12),
     Expanded(child:NumericField(key:ValueKey(c.id+'-current'),label:'Текущие',value:c.current,onChanged:(v)=>change(()=>c.current=v),
      error:c.current.isNotEmpty&&c.usage==null?'Проверьте показание':null))]),
-   const SizedBox(height:8),Caption('Расход: '+quantity(c.usage)+' '+c.unit),
-   const SizedBox(height:8),const Divider(),
+   const SizedBox(height:10),Caption('Расход: '+quantity(c.usage)+' '+c.unit),
+   const SizedBox(height:12),const Divider(height:1),const SizedBox(height:16),
   ]);
  }
  Charge copyCharge(Charge c)=>Charge.fromJson(c.toJson());
@@ -285,6 +281,7 @@ class _KomunalkaState extends State<Komunalka>{
     if(draft.kind=='meter')meterFields(draft,local,editPrevious:true,showIdentity:false),
     if(['manual','quantity'].contains(draft.kind))NumericField(label:draft.kind=='manual'?'Сумма, ₽':'Количество, '+draft.unit,
      value:draft.current,onChanged:(v)=>change(()=>draft.current=v),error:draft.current.isNotEmpty&&scaled(draft.current,draft.kind=='manual'?2:3)==null?'Проверьте число':null),
+    if(draft.kind=='quantity')const SizedBox(height:16),
     if(draft.kind!='manual')NumericField(label:draft.kind=='fixed'?'Сумма, ₽':'Тариф, ₽ / '+draft.unit,value:draft.rate,onChanged:(v)=>change(()=>draft.rate=v),
      error:draft.rate.isNotEmpty&&scaled(draft.rate,draft.kind=='fixed'?2:4)==null?'Проверьте тариф':null),
     const SizedBox(height:16),TextFont(text:money(draft.amount),fontSize:29,fontWeight:FontWeight.bold),
@@ -332,10 +329,10 @@ class _KomunalkaState extends State<Komunalka>{
   if(widget.prefs!=null&&!(await widget.prefs!.setString(storageKey,next.encode())))throw StateError('Не удалось сохранить данные');
   if(mounted)setState((){ledger=next;period=duePeriod();calc=ledger.open(period);onboarding=false;tab=0;unlocked=false;});
  }
- Widget more(BuildContext ctx)=>CashewPage(key:pageKeys[4],title:'Ещё',children:[
+ Widget more(BuildContext ctx)=>CashewPage(largeHeader:false,key:pageKeys[4],title:'Ещё',children:[
   SettingsRow(title:'Расчётный цикл',subtitle:ledger.cycleDay.toString()+' число',icon:Symbols.calendar_month_rounded,onTap:()=>cycle(ctx)),
   SettingsRow(title:'Настройки',icon:Symbols.settings_rounded,onTap:()=>menu(ctx)),
-  SettingsRow(title:'Резервные копии',subtitle:'Экспорт и восстановление',icon:Symbols.backup_rounded,onTap:()=>backup(ctx)),
+  SettingsRow(title:'Резервные копии',icon:Symbols.backup_rounded,onTap:()=>backup(ctx)),
  ]);
  Future<void> menu(BuildContext ctx)async{
   await Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>SettingsPage(ledger:ledger,

@@ -105,21 +105,17 @@ class _ServicesPageState extends State<ServicesPage>{
    svc.until=null;changed();
   }
  }
- Widget entry(Service s,{int? dragIndex,bool archived=false})=>Padding(
-  padding:const EdgeInsetsDirectional.symmetric(horizontal:10,vertical:5),
-  child:Tappable(borderRadius:15,color:Theme.of(context).colorScheme.secondaryContainer.withOpacity(.55),
-   onTap:archived?()=>restore(s):()=>edit(original:s),
-   onLongPress:archived?null:()=>actions(s),
-   child:Padding(padding:const EdgeInsetsDirectional.fromSTEB(10,9,7,9),child:Row(children:[
-    CategoryIcon(icon:serviceIcon(s.icon),color:Color(s.color),size:28),
-    const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-     TextFont(text:s.name,fontSize:17,maxLines:2),
-     Caption(archived?'Архив с '+monthName(s.until!):s.kind=='manual'?kinds[s.kind]!:s.rateAt(effective).isEmpty?'Тариф не настроен':s.rateAt(effective).replaceAll('.',',')+(s.kind=='fixed'?' ₽ / мес.':' ₽ / '+s.unit)),
-    ])),
-    if(dragIndex!=null)ReorderableDragStartListener(index:dragIndex,child:const Padding(padding:EdgeInsets.all(12),child:Icon(Symbols.drag_handle_rounded)))
-    else IconButton(tooltip:archived?'Восстановить':'Действия',icon:Icon(archived?Symbols.restore_rounded:Symbols.more_vert_rounded),
-      onPressed:archived?()=>restore(s):()=>actions(s)),
-   ]))));
+ Widget entry(Service s,{int? dragIndex,bool archived=false})=>LedgerRow(
+  leading:ServiceGlyph(icon:s.icon,color:s.color),
+  title:s.name,
+  subtitle:archived?'Архив с '+monthName(s.until!):kinds[s.kind]!,
+  value:s.kind=='manual'?'—':s.rateAt(effective).isEmpty?'—':s.rateAt(effective).replaceAll('.',',')+' ₽',
+  trailingSubtitle:archived||s.kind=='manual'?'':s.kind=='fixed'?'в месяц':'за '+s.unit,
+  onTap:archived?()=>restore(s):()=>edit(original:s),
+  onLongPress:archived?null:()=>actions(s),
+  trailing:dragIndex!=null?ReorderableDragStartListener(index:dragIndex,child:const Padding(padding:EdgeInsets.all(10),child:Icon(Symbols.drag_handle_rounded,size:22))):
+    IconButton(tooltip:archived?'Восстановить':'Действия',icon:Icon(archived?Symbols.restore_rounded:Symbols.more_vert_rounded,size:22),onPressed:archived?()=>restore(s):()=>actions(s)),
+ );
  Future<void> actions(Service s)async{
   final action=await cashewSheet<String>(context,s.name,(ctx)=>Column(children:[
    SettingsRow(title:'Редактировать',icon:Symbols.edit_rounded,onTap:()=>Navigator.pop(ctx,'edit')),
@@ -135,7 +131,7 @@ class _ServicesPageState extends State<ServicesPage>{
   final canReorder=search.trim().isEmpty&&active.length>1;
   return Scaffold(
    floatingActionButton:FloatingActionButton(heroTag:null,tooltip:oneOff?'Добавить расход':'Добавить услугу',onPressed:oneOff?()=>expenseListKey.currentState?.edit():catalog,child:const Icon(Symbols.add_rounded)),
-   body:CashewPage(key:widget.pageKey,title:widget.embedded?'Расходы':'Услуги и тарифы',backButton:!widget.embedded,allowDismiss:!widget.embedded&&!dragging,scrollToTop:false,
+   body:CashewPage(largeHeader:false,key:widget.pageKey,title:widget.embedded?'Расходы':'Услуги и тарифы',backButton:!widget.embedded,allowDismiss:!widget.embedded&&!dragging,scrollToTop:false,
     actions:const [],
     children:[
      if(widget.embedded)Padding(padding:const EdgeInsets.fromLTRB(18,0,18,16),child:SegmentedButton<bool>(segments:const [ButtonSegment(value:false,label:Text('Услуги')),ButtonSegment(value:true,label:Text('Разовые'))],selected:{oneOff},onSelectionChanged:(v)=>setState(()=>oneOff=v.first))),
@@ -162,10 +158,10 @@ class _ServiceCatalogState extends State<ServiceCatalog>{
  String search='';
  @override Widget build(BuildContext context){
   final matches=serviceTemplates.where((t)=>t[0].toLowerCase().contains(search.trim().toLowerCase())).toList();
-  return Scaffold(body:CashewPage(title:'Добавить услугу',backButton:true,allowDismiss:true,children:[
+  return Scaffold(body:CashewPage(largeHeader:false,title:'Добавить услугу',backButton:true,allowDismiss:true,children:[
    TextInput(labelText:'Поиск',icon:Symbols.search_rounded,onChanged:(v)=>setState(()=>search=v)),
    const SizedBox(height:8),
-   SettingsRow(title:'Своя услуга',subtitle:'Создать вручную',icon:Symbols.add_rounded,onTap:()=>Navigator.pop(context,serviceTemplates.last)),
+   SettingsRow(title:'Своя услуга',icon:Symbols.add_rounded,onTap:()=>Navigator.pop(context,serviceTemplates.last)),
    for(final t in matches.where((t)=>t!=serviceTemplates.last))SettingsRow(title:t[0],icon:serviceIcon(t[3]),
     subtitle:kinds[t[1]],onTap:()=>Navigator.pop(context,t)),
   ]));
@@ -241,24 +237,22 @@ class _ServiceEditorState extends State<ServiceEditor>{
    unit:kind=='fixed'?'мес.':unit.trim(),icon:icon,color:color,start:original?.start??effective,rates:rates,until:original?.until));
  }
  @override Widget build(BuildContext context){
-  final preview=Charge(id:'preview',name:name.trim().isEmpty?'Название услуги':name.trim(),kind:kind,unit:unit,icon:icon,color:color,rate:rate);
   return PopScope<Service>(canPop:allowPop||!dirty,onPopInvokedWithResult:(didPop,_) {if(!didPop)back();},
-   child:Scaffold(body:CashewPage(title:original==null?'Новая услуга':'Редактировать услугу',backButton:true,allowDismiss:true,onBack:back,onDismiss:back,
+   child:Scaffold(body:CashewPage(largeHeader:false,title:original==null?'Новая услуга':'Услуга',backButton:true,allowDismiss:true,onBack:back,onDismiss:back,
     footer:SaveBottomButton(label:name.trim().isEmpty?'Указать название':kind!='manual'&&scaled(rate,kind=='fixed'?2:4)==null?'Указать тариф':original==null?'Добавить услугу':'Сохранить изменения',onTap:save),
     children:[
      Row(children:[
-      Padding(padding:const EdgeInsetsDirectional.only(start:13,end:18),child:SizedBox(height:126,child:Center(
+      Padding(padding:const EdgeInsetsDirectional.only(start:13,end:18),child:SizedBox(height:96,child:Center(
        child:AnimatedSwitcher(duration:const Duration(milliseconds:300),child:Tooltip(key:ValueKey('$icon-$color'),message:'Выбрать иконку',child:CategoryIcon(
         icon:serviceIcon(icon),color:Color(color),size:50,sizePadding:30,onTap:pickIcon)))))),
       Expanded(child:Padding(padding:const EdgeInsetsDirectional.only(end:20),child:TextInput(labelText:'Название',
-       initialValue:name,focusNode:nameFocus,padding:EdgeInsetsDirectional.zero,bubbly:false,fontSize:27,fontWeight:FontWeight.bold,onChanged:(v)=>setState(()=>name=v)))),
+       initialValue:name,focusNode:nameFocus,padding:EdgeInsetsDirectional.zero,bubbly:false,fontSize:21,fontWeight:FontWeight.w600,onChanged:(v)=>setState(()=>name=v)))),
      ]),
      ServiceColorStrip(color:color,themeColor:widget.ledger.accent,icon:icon,onChanged:(v)=>setState(()=>color=v)),
      const SectionTitle('Способ расчёта'),
      Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:DropdownButtonFormField<String>(value:kind,
       isExpanded:true,items:[for(final e in kinds.entries)DropdownMenuItem(value:e.key,child:Text(e.value))],
       onChanged:kindLocked?null:(v)=>setState(()=>kind=v!))),
-     if(kindLocked)const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:8),child:Caption('Чтобы не нарушить совместимость показаний и тарифов, для другого способа расчёта создайте новую услугу.')),
      if(kind=='meter'||kind=='quantity')Padding(padding:const EdgeInsets.fromLTRB(18,12,18,0),child:TextInput(labelText:'Единица измерения',
       initialValue:unit,readOnly:kindLocked,padding:EdgeInsetsDirectional.zero,onChanged:(v)=>setState(()=>unit=v))),
      if(kind!='manual')...[
@@ -267,9 +261,7 @@ class _ServiceEditorState extends State<ServiceEditor>{
        focusNode:rateFocus,keyboardType:const TextInputType.numberWithOptions(decimal:true),padding:EdgeInsetsDirectional.zero,
        onChanged:(v)=>setState(()=>rate=v),errorText:error)),
      ],
-     Padding(padding:const EdgeInsets.fromLTRB(18,12,18,0),child:Caption('Для новых расчётов с '+monthName(effective)+'. Завершённые расчёты не изменятся.')),
-     const SectionTitle('Предпросмотр'),
-     ChargeRow(line:preview,subtitle:kinds[kind]!,value:kind=='fixed'?money(preview.amount):kind=='manual'?'—':rate.isEmpty?'—':rate.replaceAll('.',',')+' ₽'),
+     if(kind!='manual')Padding(padding:const EdgeInsets.fromLTRB(18,8,18,8),child:Caption('С '+monthName(effective))),
      if(error!=null)Padding(padding:const EdgeInsets.all(18),child:TextFont(text:error!,fontSize:13,textColor:Theme.of(context).colorScheme.error)),
      if(original!=null&&['meter','quantity'].contains(original!.kind))SettingsRow(title:'История потребления',icon:Symbols.history_rounded,onTap:consumptionHistory),
      if(original!=null&&original!.rates.isNotEmpty)...[

@@ -33,7 +33,7 @@ class CashewPageState extends State<CashewPage> with TickerProviderStateMixin {
  }
  late final AnimationController opacity=AnimationController(vsync:this,value:.5);
  late final AnimationController shift=AnimationController(vsync:this,value:0);
- late final AnimationController drag=AnimationController(vsync:this,duration:const Duration(milliseconds:1000));
+ late final AnimationController drag=AnimationController(vsync:this,duration:const Duration(milliseconds:220));
  late final AnimationController top=AnimationController(vsync:this,duration:const Duration(milliseconds:500));
  double x=0,y=0;
  int? pointer;
@@ -60,12 +60,13 @@ class CashewPageState extends State<CashewPage> with TickerProviderStateMixin {
  void move(PointerMoveEvent e){
   if(e.pointer!=pointer)return;
   if(edge){x=math.max(0.0,x+(Directionality.of(context)==TextDirection.rtl?-e.delta.dx:e.delta.dx));}
-  if(atTop){y=math.max(0.0,y+e.delta.dy);}
-  if(!committed&&(x>=90||y>=125)){committed=true;if(appStateSettings['closeNavigationHapticFeedback']==true)HapticFeedback.selectionClick();}
+  // Ordinary vertical scrolling must not trigger route dismissal.
+  if(atTop&&edge&&x>12){y=0;}
+  if(!committed&&x>=90){committed=true;if(appStateSettings['closeNavigationHapticFeedback']==true)HapticFeedback.selectionClick();}
   drag.value=(math.max(x,y)/500).clamp(0.0,.6).toDouble();
  }
  void reset(){pointer=null;x=0;y=0;edge=false;atTop=false;committed=false;drag.reverse();}
- void up(PointerUpEvent e){if(e.pointer!=pointer)return;final close=x>=90||y>=125;reset();if(close){if(widget.onDismiss!=null){widget.onDismiss!();}else{back();}}}
+ void up(PointerUpEvent e){if(e.pointer!=pointer)return;final close=x>=90;reset();if(close){if(widget.onDismiss!=null){widget.onDismiss!();}else{back();}}}
  @override void dispose(){scroll.dispose();opacity.dispose();shift.dispose();drag.dispose();top.dispose();super.dispose();}
  @override Widget build(BuildContext context){
   final Widget header=PageFrameworkSliverAppBar(title:widget.title,backButton:widget.backButton,onBackButton:back,

@@ -21,7 +21,7 @@ class SaveBottomButton extends StatelessWidget {
   Widget build(BuildContext context) {
     // print(getKeyboardHeight(context));
     return AddGradientOnTop(
-      child: Button(
+      child: Padding(padding:const EdgeInsets.fromLTRB(18,4,18,12),child:Button(
         label: label,
         disabled: disabled,
         onTap: onTap,
@@ -29,7 +29,9 @@ class SaveBottomButton extends StatelessWidget {
         expandToFillBottomExtraSafeArea: false,
         color: color,
         textColor: labelColor,
-      ),
+        expandedLayout:true,
+        borderRadius:16,
+      )),
     );
   }
 }
@@ -57,8 +59,8 @@ class AddGradientOnTop extends StatelessWidget {
               foregroundDecoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    Theme.of(context).colorScheme.background.withOpacity(0),
-                    Theme.of(context).colorScheme.background,
+                    Theme.of(context).scaffoldBackgroundColor.withOpacity(0),
+                    Theme.of(context).scaffoldBackgroundColor,
                   ],
                   begin: AlignmentDirectional.topCenter,
                   end: AlignmentDirectional.bottomCenter,
@@ -68,7 +70,7 @@ class AddGradientOnTop extends StatelessWidget {
             ),
           ),
           Container(
-            color: Theme.of(context).colorScheme.background,
+            color: Theme.of(context).scaffoldBackgroundColor,
             child: child,
           ),
         ],

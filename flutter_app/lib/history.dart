@@ -98,7 +98,7 @@ class _HistoryPageState extends State<HistoryPage>{
   final records=all.where((c)=>filters.matches(c)&&(year==null||c.period.startsWith(year!+'-'))).toList()..sort((a,b)=>b.period.compareTo(a.period));
   final groups=<String,List<Calculation>>{};
   for(final c in records){groups.putIfAbsent(c.period.substring(0,4),()=>[]).add(c);}
-  return CashewPage(key:widget.pageKey,title:'История',actions:[
+  return CashewPage(largeHeader:false,key:widget.pageKey,title:'История',actions:[
    IconButton(tooltip:'Выбрать год',isSelected:year!=null,onPressed:chooseYear,icon:const Icon(Symbols.calendar_month_rounded)),
    IconButton(tooltip:'Фильтры',isSelected:filters.active,onPressed:chooseFilters,icon:const Icon(Symbols.filter_list_rounded)),
    IconButton(tooltip:'Поиск расчётов',onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>HistorySearch(
@@ -111,7 +111,7 @@ class _HistoryPageState extends State<HistoryPage>{
     const Icon(Symbols.history_rounded,size:52),const SizedBox(height:12),
     TextFont(text:all.isEmpty?'Пока нет расчётов':'Нет расчётов по выбранным фильтрам',fontSize:23,textAlign:TextAlign.center),
     const SizedBox(height:10),
-    if(all.isEmpty)...[const Caption('Здесь появятся сохранённые расчёты.'),const SizedBox(height:14),Primary('Открыть расчёт',()=>widget.onOpen(widget.selectedPeriod))]
+    if(all.isEmpty)...[Primary('Открыть расчёт',()=>widget.onOpen(widget.selectedPeriod))]
     else TextButton(onPressed:()=>setState((){filters=const HistoryFilters();year=null;}),child:const Text('Сбросить фильтры')),
    ]))
    else for(final group in groups.entries)...[
@@ -137,9 +137,7 @@ class HistoryEntry extends StatelessWidget{
  @override Widget build(BuildContext context){
   final c=calculation;
   final title=showYear?monthName(c.period):monthNames[int.parse(c.period.substring(5))-1];
-  return LedgerRow(leading:Container(width:40,height:40,decoration:BoxDecoration(
-   color:Theme.of(context).colorScheme.secondaryContainer.withOpacity(.65),borderRadius:BorderRadius.circular(12)),
-   child:Icon(c.calculated?Symbols.calendar_month_rounded:Symbols.edit_note_rounded,size:22,color:Theme.of(context).colorScheme.onSecondaryContainer)),
+  return LedgerRow(leading:ServiceGlyph(icon:'receipt',color:Theme.of(context).colorScheme.secondary.value),
    title:title,subtitle:dateLabel(c.start)+' — '+dateLabel(c.end),
    trailingSubtitle:c.calculated?'':'Черновик',
    value:historyMoney(c.total),onTap:onTap,onLongPress:onLongPress);
@@ -152,7 +150,7 @@ class HistoryDetail extends StatelessWidget{
  final ValueChanged<String>? onMessage;
  @override Widget build(BuildContext context){
   final c=calculation;
-  return Scaffold(body:CashewPage(title:monthName(c.period),backButton:true,allowDismiss:true,actions:[
+  return Scaffold(body:CashewPage(largeHeader:false,title:monthName(c.period),backButton:true,allowDismiss:true,actions:[
    IconButton(tooltip:'Копировать расчёт',icon:const Icon(Symbols.content_copy_rounded),onPressed:()async{
     await Clipboard.setData(ClipboardData(text:historyReport(c)));
     if(context.mounted)onMessage?.call('Расчёт скопирован');
@@ -162,12 +160,7 @@ class HistoryDetail extends StatelessWidget{
     onEdit();
    }),
   ],children:[
-   Padding(padding:const EdgeInsets.fromLTRB(20,4,20,14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Caption(dateLabel(c.start)+' — '+dateLabel(c.end)),
-    const SizedBox(height:8),
-    TextFont(text:historyMoney(c.total),fontSize:32,fontWeight:FontWeight.bold,autoSizeText:true,minFontSize:16,maxFontSize:32,maxLines:1),
-    if(!c.calculated)const Caption('Черновик'),
-   ])),
+   LedgerSummary(amount:historyMoney(c.total),label:dateLabel(c.start)+' — '+dateLabel(c.end),subtitle:c.calculated?'':'Черновик'),
    const SectionTitle('Начисления'),
    for(final l in c.lines)ChargeRow(line:l,subtitle:chargeSummary(l),value:historyMoney(l.amount)),
    if(c.allCredits.isNotEmpty)...[
@@ -199,7 +192,7 @@ class _HistorySearchState extends State<HistorySearch>{
   final results=widget.ledger.periods.values.where((c)=>filters.matches(c)&&(q.isEmpty||
    [monthName(c.period),c.period,c.note,historyMoney(c.total),for(final l in c.lines)l.name,for(final cr in c.allCredits)cr.name,for(final a in c.adjustments)a.name].any((s)=>s.toLowerCase().contains(q)))).toList()
    ..sort((a,b)=>b.period.compareTo(a.period));
-  return Scaffold(body:CashewPage(title:'Поиск расчётов',backButton:true,allowDismiss:true,
+  return Scaffold(body:CashewPage(largeHeader:false,title:'Поиск расчётов',backButton:true,allowDismiss:true,
    actions:[IconButton(tooltip:'Фильтры',isSelected:filters.active,onPressed:()async{
     final result=await selectHistoryFilters(context,widget.ledger,filters);if(result!=null&&mounted)setState(()=>filters=result);
    },icon:const Icon(Symbols.filter_alt_rounded))],children:[

@@ -50,6 +50,9 @@ Ledger fixture(String theme){
   }
   if(offset==-2)c.adjustments.add(Adjustment('Согласованный вычет',-50000));
  }
+ l.putExpense(Expense(id:'fixture-repair',name:'Ремонт кухни',date:DateTime.now().toIso8601String(),amount:3000000,approved:3000000,status:'approved',start:p,parameter:400000));
+ l.commitCredits(l.open(p));
+ l.putExpense(Expense(id:'fixture-lock',name:'Замена замка',date:DateTime.now().toIso8601String(),amount:350000));
  return l;
 }
 Future<void> snap(WidgetTester t,String name)async{

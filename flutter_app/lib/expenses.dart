@@ -38,7 +38,7 @@ class ExpenseListState extends State<ExpenseList>{
   return Column(children:[
    TextInput(labelText:'Поиск расходов',icon:Symbols.search_rounded,onChanged:(v)=>setState(()=>search=v)),
    if(remaining>0)Padding(padding:const EdgeInsets.fromLTRB(18,8,18,8),child:Row(children:[const Expanded(child:Caption('Остаток компенсаций')),TextFont(text:money(remaining),fontSize:20,fontWeight:FontWeight.bold)])),
-   if(items.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Caption('Нет расходов')),
+   if(items.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:40,horizontal:24),child:Column(children:[Icon(Symbols.receipt_long_rounded,size:38),SizedBox(height:12),TextFont(text:'Нет расходов',fontSize:17)])),
    for(final e in items)LedgerRow(leading:ServiceGlyph(icon:e.icon,color:e.color),title:e.name,subtitle:dateLabel(DateTime.parse(e.date)),value:money(e.amount),trailingSubtitle:expenseSubtitle(l,e),onTap:()async{
     await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>ExpenseDetail(ledger:l,id:e.id,onChange:widget.onChange)));
     if(mounted)setState((){});
@@ -94,13 +94,12 @@ class _ExpenseEditorState extends State<ExpenseEditor>{
   finish(Expense(id:old?.id??'expense-'+DateTime.now().microsecondsSinceEpoch.toString(),name:name.trim(),date:date.toIso8601String(),amount:a,icon:icon,color:color,status:status,approved:b,method:method,start:start,parameter:p??0,paused:old?.paused??false,note:note.trim(),returns:List.of(old?.returns??[]),schedule:Map.of(schedule)));
  }
  @override Widget build(BuildContext context){
-  return PopScope<Expense>(canPop:allowPop||!dirty,onPopInvokedWithResult:(didPop,_) {if(!didPop)back();},child:Scaffold(body:CashewPage(title:old==null?'Новый расход':'Редактировать',backButton:true,onBack:back,allowDismiss:true,onDismiss:back,footer:SaveBottomButton(label:'Сохранить',onTap:save),children:[
-   const SizedBox(height:12),
-   Center(child:CategoryIcon(icon:serviceIcon(icon),color:Color(color),size:50,sizePadding:30,onTap:chooseIcon)),
-   const SizedBox(height:8),
+  return PopScope<Expense>(canPop:allowPop||!dirty,onPopInvokedWithResult:(didPop,_) {if(!didPop)back();},child:Scaffold(body:CashewPage(largeHeader:false,title:old==null?'Новый расход':'Расход',backButton:true,onBack:back,allowDismiss:true,onDismiss:back,footer:SaveBottomButton(label:'Сохранить',onTap:save),children:[
+   Row(children:[
+    Padding(padding:const EdgeInsetsDirectional.only(start:13,end:18),child:SizedBox(height:96,child:Center(child:Tooltip(message:'Выбрать иконку',child:CategoryIcon(icon:serviceIcon(icon),color:Color(color),size:50,sizePadding:30,onTap:chooseIcon))))),
+    Expanded(child:Padding(padding:const EdgeInsetsDirectional.only(end:20),child:TextInput(labelText:'Название',initialValue:name,padding:EdgeInsetsDirectional.zero,bubbly:false,fontSize:21,fontWeight:FontWeight.w600,onChanged:(v)=>setState(()=>name=v)))),
+   ]),
    ServiceColorStrip(color:color,themeColor:widget.ledger.accent,icon:icon,onChanged:(v)=>setState(()=>color=v)),
-   const SizedBox(height:12),
-   TextInput(labelText:'Название',initialValue:name,onChanged:(v)=>setState(()=>name=v)),
    const SizedBox(height:16),
    Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:NumericField(label:'Сумма, ₽',value:amount,onChanged:(v)=>setState(()=>amount=v))),
    const SizedBox(height:8),
@@ -157,21 +156,23 @@ class _ExpenseDetailState extends State<ExpenseDetail>{
   final credits=l.periods.values.toList()..sort((a,b)=>b.period.compareTo(a.period));
   final remaining=l.remaining(e);
   final forecast=l.forecastCredits(e.start.compareTo(duePeriod())>0?e.start:duePeriod()).entries.where((entry)=>entry.value.any((x)=>x.expenseId==e.id)).toList();
-  return Scaffold(body:CashewPage(title:e.name,backButton:true,actions:[IconButton(tooltip:'Изменить',onPressed:edit,icon:const Icon(Symbols.edit_rounded)),if(l.credited(e.id)==0&&e.returns.isEmpty)IconButton(tooltip:'Удалить',icon:const Icon(Symbols.delete_rounded),onPressed:()async{if(await ask(context,'Удалить расход?','Расход и незачтённая компенсация будут удалены.','Удалить')==true&&mounted){l.expenses.removeWhere((x)=>x.id==widget.id);l.refreshCredits();widget.onChange();Navigator.pop(context);}})],children:[
-   Center(child:ServiceGlyph(icon:e.icon,color:e.color,size:50)),
-   Center(child:TextFont(text:money(e.amount),fontSize:32,fontWeight:FontWeight.bold)),
-   Center(child:Caption(dateLabel(DateTime.parse(e.date)))),
+  return Scaffold(body:CashewPage(largeHeader:false,title:e.name,backButton:true,actions:[IconButton(tooltip:'Изменить',onPressed:edit,icon:const Icon(Symbols.edit_rounded)),if(l.credited(e.id)==0&&e.returns.isEmpty)IconButton(tooltip:'Удалить',icon:const Icon(Symbols.delete_rounded),onPressed:()async{if(await ask(context,'Удалить расход?','Расход и незачтённая компенсация будут удалены.','Удалить')==true&&mounted){l.expenses.removeWhere((x)=>x.id==widget.id);l.refreshCredits();widget.onChange();Navigator.pop(context);}})],children:[
+   LedgerSummary(amount:money(e.amount),subtitle:dateLabel(DateTime.parse(e.date)),trailing:ServiceGlyph(icon:e.icon,color:e.color,size:38)),
    if(e.status=='approved')...[
     const SectionTitle('Компенсация'),
-    SettingsRow(title:'Согласовано',icon:Symbols.handshake_rounded,value:money(e.approved)),
-    SettingsRow(title:'Остаток',icon:Symbols.account_balance_wallet_rounded,value:money(remaining)),
+    LedgerSurface(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     const Caption('Остаток'),const SizedBox(height:6),
+     TextFont(text:money(remaining),fontSize:27,fontWeight:FontWeight.bold),
+     const SizedBox(height:12),ClipRRect(borderRadius:BorderRadius.circular(6),child:LinearProgressIndicator(minHeight:7,value:e.approved==0?0:((e.approved-remaining)/e.approved).clamp(0.0,1.0).toDouble())),
+     const SizedBox(height:8),Caption(money(e.approved-remaining)+' / '+money(e.approved)),
+    ])),
     SettingsRow(title:expenseMethods[e.method]!,icon:Symbols.receipt_long_rounded,value:e.method=='fixed'||e.method=='target'?money(e.parameter):e.method=='percent'?decimal(e.parameter,2)+'%':e.method=='parts'?e.parameter.toString():null,onTap:edit),
     if(e.method!='direct'&&remaining>0)SettingsRow(title:e.paused?'Возобновить':'Приостановить',icon:e.paused?Symbols.play_arrow_rounded:Symbols.pause_rounded,onTap:(){e.paused=!e.paused;changed();}),
     if(remaining>0)SettingsRow(title:'Добавить возврат',icon:Symbols.add_rounded,onTap:returnMoney),
     if(e.returns.isNotEmpty||credits.any((c)=>c.credits.any((x)=>x.expenseId==e.id)))const SectionTitle('История'),
     for(final c in credits)for(final cr in c.credits.where((x)=>x.expenseId==e.id))SettingsRow(title:monthName(c.period),icon:Symbols.receipt_long_rounded,value:money(cr.amount)),
     for(final r in e.returns)SettingsRow(title:dateLabel(DateTime.parse(r.date)),icon:Symbols.undo_rounded,value:money(r.amount)),
-    if(e.method!='direct'&&remaining>0&&forecast.isNotEmpty)SettingsRow(title:'График',icon:Symbols.calendar_month_rounded,onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>Scaffold(body:CashewPage(title:'График',backButton:true,children:[
+    if(e.method!='direct'&&remaining>0&&forecast.isNotEmpty)SettingsRow(title:'График',icon:Symbols.calendar_month_rounded,onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>Scaffold(body:CashewPage(largeHeader:false,title:'График',backButton:true,children:[
      for(final entry in forecast)LedgerRow(leading:const Icon(Symbols.calendar_month_rounded),title:monthName(entry.key),value:money(entry.value.where((x)=>x.expenseId==e.id).fold<int>(0,(a,b)=>a+b.amount))),
     ]))))),
    ]else Center(child:Caption(expenseSubtitle(l,e))),

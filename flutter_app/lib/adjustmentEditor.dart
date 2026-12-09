@@ -57,7 +57,7 @@ class _AdjustmentEditorState extends State<AdjustmentEditor>{
  }
  @override Widget build(BuildContext context)=>PopScope<Object?>(canPop:allowPop||!dirty,
   onPopInvokedWithResult:(didPop,_) {if(!didPop)back();},
-  child:Scaffold(body:CashewPage(title:widget.original==null?'Корректировка':'Редактировать',backButton:true,
+  child:Scaffold(body:CashewPage(largeHeader:false,title:widget.original==null?'Корректировка':'Редактировать',backButton:true,
    allowDismiss:true,onBack:back,onDismiss:back,
    actions:[if(widget.original!=null)IconButton(icon:const Icon(Symbols.delete_rounded),tooltip:'Удалить',onPressed:delete)],
    padding:const EdgeInsets.symmetric(horizontal:18),
@@ -69,8 +69,8 @@ class _AdjustmentEditorState extends State<AdjustmentEditor>{
     Tappable(color:Theme.of(context).colorScheme.secondaryContainer,borderRadius:18,onTap:enterAmount,
      child:Padding(padding:const EdgeInsets.symmetric(vertical:24,horizontal:16),child:Column(children:[
       const Caption('Сумма корректировки'),
-      TextFont(text:amount.isEmpty?'—':money(scaled(amount,2)),fontSize:35,fontWeight:FontWeight.bold,maxLines:1,
-       autoSizeText:true,minFontSize:18,maxFontSize:35),const Caption('Нажмите, чтобы изменить')]))),
+      const SizedBox(height:6),TextFont(text:amount.isEmpty?'—':money(scaled(amount,2)),fontSize:35,fontWeight:FontWeight.bold,maxLines:1,
+       autoSizeText:true,minFontSize:18,maxFontSize:35)]))),
     const SizedBox(height:18),
     SegmentedButton<bool>(segments:const [ButtonSegment(value:false,label:Text('Начисление')),ButtonSegment(value:true,label:Text('Вычет'))],
      selected:{minus},onSelectionChanged:(v)=>setState(()=>minus=v.first)),

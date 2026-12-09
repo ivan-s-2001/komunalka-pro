@@ -93,7 +93,7 @@ class TextInput extends StatelessWidget {
                 ? Colors.transparent
                 : backgroundColor ??
                     (appStateSettings["materialYou"]
-                        ? Theme.of(context).colorScheme.secondaryContainer
+                        ? Theme.of(context).inputDecorationTheme.fillColor
                         : getColor(context, "canvasContainer")),
             borderRadius: borderRadius ??
                 BorderRadiusDirectional.circular(
@@ -141,7 +141,7 @@ class TextInput extends StatelessWidget {
                 height: kIsWeb
                     ? null
                     : bubbly == true
-                        ? 1.7
+                        ? 1.3
                         : 1.3,
                 fontWeight: fontWeight,
                 fontFamily: appStateSettings["font"],
@@ -162,9 +162,9 @@ class TextInput extends StatelessWidget {
                   end: (kIsWeb ? paddingRight + 5 : paddingRight),
                   top: topContentPadding != null
                       ? topContentPadding ?? 0
-                      : (bubbly == false ? 15 : 18),
+                      : (bubbly == false ? 15 : 13),
                   bottom:
-                      bubbly == false ? (kIsWeb ? 8 : 5) : (kIsWeb ? 15 : 0),
+                      bubbly == false ? (kIsWeb ? 8 : 5) : 13,
                 ),
                 hintText: labelText,
                 filled: bubbly == false ? true : false,
@@ -231,7 +231,7 @@ class TextInput extends StatelessWidget {
                 border: bubbly == false
                     ? null
                     : OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10.0),
+                        borderRadius: BorderRadius.circular(14.0),
                         borderSide: BorderSide.none,
                       ),
               ),
