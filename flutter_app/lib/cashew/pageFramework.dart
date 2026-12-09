@@ -11,7 +11,7 @@ import 'textWidgets.dart';
 class CashewPage extends StatefulWidget {
  const CashewPage({super.key,required this.title,this.children=const [],this.slivers=const [],this.actions=const [],
   this.nestedBody,this.subtitle,this.backButton=false,this.onBack,this.footer,this.padding=EdgeInsets.zero,
-  this.largeHeader=true,this.scrollToTop=true,this.allowDismiss=false,this.onDismiss,this.contentTopSpacing=12,this.contentBottomSpacing=24});
+  this.largeHeader=false,this.scrollToTop=true,this.allowDismiss=false,this.onDismiss,this.contentTopSpacing=12,this.contentBottomSpacing=24});
  final String title;
  final List<Widget> children,actions,slivers;
  final Widget? subtitle,footer,nestedBody;

@@ -27,6 +27,7 @@ import 'cashew/settingsContainers.dart';
 import 'onboarding.dart';
 import 'settings.dart';
 import 'cashew/globalSnackbar.dart';
+import 'cashew/saveBottomButton.dart';
 
 // Preserve the storage key so v3 installations migrate in place.
 const storageKey='komunalka_flutter_ledger_v3';
@@ -125,8 +126,8 @@ class _KomunalkaState extends State<Komunalka>{
       IconButton(tooltip:'Полный расчёт',onPressed:()=>openCalculation(ctx),icon:const Icon(Symbols.chevron_right_rounded)),
      ]),
      for(final line in show)ChargeRow(line:line,subtitle:chargeSummary(line),value:money(line.amount),compact:true,onTap:()=>lineSheet(ctx,line)),
-     if(rest.isNotEmpty)LedgerRow(leading:ServiceGlyph(icon:'category',color:Theme.of(context).colorScheme.secondary.value,size:18),title:'Ещё '+rest.length.toString()+' услуг',value:money(rest.any((l)=>l.amount==null)?null:rest.fold<int>(0,(sum,l)=>sum+l.amount!)),compact:true,onTap:()=>openCalculation(ctx)),
-     if(calc.allCredits.isNotEmpty)LedgerRow(leading:const ServiceGlyph(icon:'repair',color:0xff789b82,size:18),title:calc.allCredits.length==1?calc.allCredits.first.name:'Компенсации',subtitle:calc.allCredits.length==1?'Компенсация':'',value:money(-calc.creditTotal),compact:true,onTap:()=>openCalculation(ctx)),
+     if(rest.isNotEmpty)LedgerRow(leading:ServiceGlyph(icon:'more',color:Theme.of(context).colorScheme.secondary.value,size:18),title:'Ещё '+rest.length.toString()+' услуг',value:money(rest.any((l)=>l.amount==null)?null:rest.fold<int>(0,(sum,l)=>sum+l.amount!)),compact:true,onTap:()=>openCalculation(ctx)),
+     if(calc.allCredits.isNotEmpty)LedgerRow(leading:const ServiceGlyph(icon:'repair',color:0xff789b82,size:18),title:calc.allCredits.length==1?calc.allCredits.first.name:'Компенсации',subtitle:calc.allCredits.length==1?'Компенсация':'',value:money(-calc.creditTotal),valueColor:creditColor(context),compact:true,onTap:()=>openCalculation(ctx)),
      if(calc.adjustments.isNotEmpty)LedgerRow(leading:const Icon(Symbols.receipt_long_rounded),title:'Корректировки',value:money(calc.adjustments.fold<int>(0,(a,b)=>a+b.kopecks)),compact:true,onTap:()=>openCalculation(ctx)),
      if(calc.lines.isEmpty)SettingsRow(title:'Добавить услугу',icon:Symbols.add_rounded,onTap:()=>chooseTab(2)),
     ]);
@@ -148,15 +149,14 @@ class _KomunalkaState extends State<Komunalka>{
    Future<void> refresh(Future<void> Function() action)async{await action();if(route.mounted)local((){});}
    final page=CashewPage(largeHeader:false,title:monthName(period),backButton:true,allowDismiss:true,actions:[
     IconButton(tooltip:'Поделиться расчётом',onPressed:calc.calculated?()=>report(route):null,icon:const Icon(Symbols.share_rounded)),
-   ],children:[
+   ],footer:calc.previewCredits.isNotEmpty&&calc.complete?SaveBottomButton(label:'Сохранить расчёт',onTap:()=>refresh(()async{if(!editable){await unlock(route);if(!editable)return;}update((){},calculation:true);})):null,children:[
     LedgerSummary(amount:money(calc.total),label:dateLabel(calc.start)+' — '+dateLabel(calc.end),subtitle:calc.calculated?'':'Черновик'),
     if(!editable)SettingsRow(title:'Исторический расчёт',icon:Symbols.lock_rounded,onTap:()=>refresh(()=>unlock(route))),
     SectionTitle('Начисления',action:calc.lines.any((c)=>c.kind=='meter')?()=>refresh(()=>readings(route)):null,tooltip:'Ввести показания'),
     if(calc.lines.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Primary('Добавить услугу',()=>refresh(()=>services(route)))),
     for(final c in calc.lines)ChargeRow(line:c,subtitle:chargeSummary(c),value:money(c.amount),onTap:()=>refresh(()=>lineSheet(route,c))),
     if(calc.allCredits.isNotEmpty)const SectionTitle('Компенсации'),
-    for(final cr in calc.allCredits)LedgerRow(leading:const ServiceGlyph(icon:'repair',color:0xff789b82),title:cr.name,subtitle:calc.previewCredits.contains(cr)?'Предварительно':'',value:money(-cr.amount),onTap:()=>refresh(()=>openExpense(route,cr.expenseId))),
-    if(calc.previewCredits.isNotEmpty&&calc.complete)Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:Primary('Сохранить расчёт',()=>refresh(()async{update((){},calculation:true);}),icon:Symbols.check_rounded)),
+    for(final cr in calc.allCredits)LedgerRow(leading:const ServiceGlyph(icon:'repair',color:0xff789b82),title:cr.name,subtitle:calc.previewCredits.contains(cr)?'Предварительно':'',value:money(-cr.amount),valueColor:creditColor(route),onTap:()=>refresh(()=>openExpense(route,cr.expenseId))),
     if(calc.adjustments.isNotEmpty)const SectionTitle('Корректировки'),
     for(var i=0;i<calc.adjustments.length;i++)SettingsRow(title:calc.adjustments[i].name,icon:Symbols.receipt_long_rounded,value:money(calc.adjustments[i].kopecks),onTap:editable?()=>refresh(()=>adjust(route,index:i)):null),
     if(editable)SettingsRow(title:'Добавить корректировку',icon:Symbols.add_rounded,onTap:()=>refresh(()=>adjust(route))),

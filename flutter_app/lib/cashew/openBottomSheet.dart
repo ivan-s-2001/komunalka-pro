@@ -53,10 +53,7 @@ double getHorizontalPaddingConstrained(BuildContext context,
 }
 
 Color getPopupBackgroundColor(BuildContext context) {
-  return appStateSettings["materialYou"]
-      ? dynamicPastel(context, Theme.of(context).colorScheme.secondaryContainer,
-          amountDark: 0.3, amountLight: 0.6)
-      : getColor(context, "lightDarkAccent");
+  return Theme.of(context).brightness==Brightness.light?const Color(0xfffafafa):const Color(0xff222427);
 }
 
 SheetController? bottomSheetControllerGlobalCustomAssigned;

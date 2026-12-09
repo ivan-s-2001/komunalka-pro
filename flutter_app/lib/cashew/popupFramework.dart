@@ -114,7 +114,7 @@ class PopupFramework extends StatelessWidget {
                                 if (title != null)
                                   TextFont(
                                     text: (title ?? ""),
-                                    fontSize: title!.length > 16 ? 23 : 29,
+                                    fontSize: 21,
                                     fontWeight: FontWeight.bold,
                                     maxLines: 5,
                                   ),
@@ -126,8 +126,9 @@ class PopupFramework extends StatelessWidget {
                                     child: customSubtitleWidget ??
                                         TextFont(
                                           text: subtitle ?? "",
-                                          fontSize: 15,
-                                          maxLines: 5,
+                                          fontSize: 13,
+                                          textColor:Theme.of(context).colorScheme.onSurfaceVariant,
+                                          maxLines: 3,
                                         ),
                                   ),
                               ],

@@ -3,8 +3,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:komunalka_flutter/domain.dart';
 import 'package:komunalka_flutter/main.dart';
 import 'package:komunalka_flutter/ui.dart';
+import 'package:komunalka_flutter/expenses.dart';
+import 'package:komunalka_flutter/serviceAppearance.dart';
 
 void main(){
+ testWidgets('service and expense editors share identity controls and independent search',(t)async{
+  t.view.physicalSize=const Size(390,844);t.view.devicePixelRatio=1;
+  addTearDown(t.view.resetPhysicalSize);addTearDown(t.view.resetDevicePixelRatio);
+  final l=Ledger.empty();
+  await t.pumpWidget(Komunalka(ledger:l));await t.pumpAndSettle();
+  await t.tap(find.widgetWithText(NavigationDestination,'Расходы'));await t.pumpAndSettle();
+  await t.enterText(find.byType(TextFormField).first,'вода');await t.pumpAndSettle();
+  await t.tap(find.text('Разовые'));await t.pumpAndSettle();
+  expect(t.widget<EditableText>(find.byType(EditableText).first).controller.text,'');
+  await t.tap(find.byTooltip('Добавить расход'));await t.pumpAndSettle();
+  expect(find.byType(ExpenseEditor),findsOneWidget);
+  expect(find.byType(ServiceIdentityEditor),findsOneWidget);
+  await t.binding.handlePopRoute();await t.pumpAndSettle();
+  await t.tap(find.text('Услуги'));await t.pumpAndSettle();
+  expect(t.widget<EditableText>(find.byType(EditableText).first).controller.text,'вода');
+  expect(t.takeException(),isNull);
+ });
+
  test('summary exposes consumption without meter readings or rate',(){
   final c=Charge(id:'water',name:'Вода',kind:'meter',unit:'м³',icon:'water_drop',color:0xff609add,rate:'110',previous:'116',current:'122');
   expect(chargeSummary(c),'6 м³');

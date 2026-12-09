@@ -50,7 +50,7 @@ class ServicesPage extends StatefulWidget {
 class _ServicesPageState extends State<ServicesPage>{
  String search='';
  bool dragging=false,oneOff=false;
- final expenseListKey=GlobalKey<ExpenseListState>();
+ String expenseSearch='';
  Ledger get ledger=>widget.ledger;
  String get effective=>duePeriod();
  bool matches(Service s)=>s.name.toLowerCase().contains(search.trim().toLowerCase());
@@ -89,6 +89,10 @@ class _ServicesPageState extends State<ServicesPage>{
    }
   }
   changed();
+ }
+ Future<void> newExpense()async{
+  final result=await Navigator.of(context).push<Expense>(MaterialPageRoute(builder:(_)=>ExpenseEditor(ledger:ledger)));
+  if(result!=null&&mounted){ledger.putExpense(result,recalculatePeriod:duePeriod());changed();}
  }
  Future<void> catalog()async{
   final t=await Navigator.of(context).push<List<String>>(MaterialPageRoute(builder:(_)=>const ServiceCatalog()));
@@ -130,14 +134,14 @@ class _ServicesPageState extends State<ServicesPage>{
   final archived=ledger.services.where((s)=>s.until!=null&&matches(s)).toList();
   final canReorder=search.trim().isEmpty&&active.length>1;
   return Scaffold(
-   floatingActionButton:FloatingActionButton(heroTag:null,tooltip:oneOff?'Добавить расход':'Добавить услугу',onPressed:oneOff?()=>expenseListKey.currentState?.edit():catalog,child:const Icon(Symbols.add_rounded)),
+   floatingActionButton:FloatingActionButton(heroTag:null,tooltip:oneOff?'Добавить расход':'Добавить услугу',onPressed:oneOff?newExpense:catalog,child:const Icon(Symbols.add_rounded)),
    body:CashewPage(largeHeader:false,key:widget.pageKey,title:widget.embedded?'Расходы':'Услуги и тарифы',backButton:!widget.embedded,allowDismiss:!widget.embedded&&!dragging,scrollToTop:false,
     actions:const [],
     children:[
-     if(widget.embedded)Padding(padding:const EdgeInsets.fromLTRB(18,0,18,16),child:SegmentedButton<bool>(segments:const [ButtonSegment(value:false,label:Text('Услуги')),ButtonSegment(value:true,label:Text('Разовые'))],selected:{oneOff},onSelectionChanged:(v)=>setState(()=>oneOff=v.first))),
-     if(oneOff)ExpenseList(key:expenseListKey,ledger:ledger,onChange:changed),
-     if(!oneOff)TextInput(labelText:'Поиск услуг',icon:Symbols.search_rounded,onChanged:(v)=>setState(()=>search=v)),
-     const SizedBox(height:8),
+     if(widget.embedded)Padding(padding:const EdgeInsets.fromLTRB(18,0,18,16),child:SegmentedButton<bool>(segments:const [ButtonSegment(value:false,label:Text('Услуги')),ButtonSegment(value:true,label:Text('Разовые'))],selected:{oneOff},onSelectionChanged:(v){FocusManager.instance.primaryFocus?.unfocus();setState(()=>oneOff=v.first);widget.pageKey?.currentState?.scrollToStart();})),
+     TextInput(key:ValueKey(oneOff),labelText:'Поиск',initialValue:oneOff?expenseSearch:search,icon:Symbols.search_rounded,onChanged:(v)=>setState(()=>oneOff?expenseSearch=v:search=v)),
+     const SizedBox(height:12),
+     if(oneOff)ExpenseList(ledger:ledger,onChange:changed,search:expenseSearch),
      if(!oneOff&&active.isEmpty&&archived.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Caption('Услуги не найдены')),
     ],slivers:[
      if(!oneOff&&canReorder)SliverReorderableList(itemCount:active.length,
@@ -241,14 +245,7 @@ class _ServiceEditorState extends State<ServiceEditor>{
    child:Scaffold(body:CashewPage(largeHeader:false,title:original==null?'Новая услуга':'Услуга',backButton:true,allowDismiss:true,onBack:back,onDismiss:back,
     footer:SaveBottomButton(label:name.trim().isEmpty?'Указать название':kind!='manual'&&scaled(rate,kind=='fixed'?2:4)==null?'Указать тариф':original==null?'Добавить услугу':'Сохранить изменения',onTap:save),
     children:[
-     Row(children:[
-      Padding(padding:const EdgeInsetsDirectional.only(start:13,end:18),child:SizedBox(height:96,child:Center(
-       child:AnimatedSwitcher(duration:const Duration(milliseconds:300),child:Tooltip(key:ValueKey('$icon-$color'),message:'Выбрать иконку',child:CategoryIcon(
-        icon:serviceIcon(icon),color:Color(color),size:50,sizePadding:30,onTap:pickIcon)))))),
-      Expanded(child:Padding(padding:const EdgeInsetsDirectional.only(end:20),child:TextInput(labelText:'Название',
-       initialValue:name,focusNode:nameFocus,padding:EdgeInsetsDirectional.zero,bubbly:false,fontSize:21,fontWeight:FontWeight.w600,onChanged:(v)=>setState(()=>name=v)))),
-     ]),
-     ServiceColorStrip(color:color,themeColor:widget.ledger.accent,icon:icon,onChanged:(v)=>setState(()=>color=v)),
+     ServiceIdentityEditor(name:name,icon:icon,color:color,themeColor:widget.ledger.accent,nameFocus:nameFocus,onName:(v)=>setState(()=>name=v),onIcon:pickIcon,onColor:(v)=>setState(()=>color=v)),
      const SectionTitle('Способ расчёта'),
      Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:DropdownButtonFormField<String>(value:kind,
       isExpanded:true,items:[for(final e in kinds.entries)DropdownMenuItem(value:e.key,child:Text(e.value))],

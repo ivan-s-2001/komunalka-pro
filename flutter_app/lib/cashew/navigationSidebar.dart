@@ -15,9 +15,7 @@ class UtilitySidebar extends StatelessWidget {
  static const icons=[Symbols.home_rounded,Symbols.receipt_long_rounded,Symbols.category_rounded,Symbols.bar_chart_rounded,Symbols.more_horiz_rounded];
  @override Widget build(BuildContext context){
   final scheme=Theme.of(context).colorScheme;
-  final bg=Theme.of(context).brightness==Brightness.light
-    ?lightenPastel(scheme.secondaryContainer,amount:.4)
-    :darkenPastel(scheme.secondaryContainer,amount:.45);
+  final bg=Theme.of(context).navigationBarTheme.backgroundColor??scheme.surface;
   return Container(width:getWidthNavigationSidebar(context),color:bg,child:SafeArea(
    top:true,bottom:true,right:false,left:false,child:Column(children:[
     const SizedBox(height:12),

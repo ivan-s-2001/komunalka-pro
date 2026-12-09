@@ -58,15 +58,15 @@ class HomeTrend extends StatelessWidget{
   final scheme=Theme.of(context).colorScheme;
   final before=values.length>=2?values[values.length-2]:null,now=values.last;
   final diff=before!=null&&now!=null?now-before:null;
-  Widget bar(int? v)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:6),child:Align(
+  Widget bar(int? v,bool current)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:6),child:Align(
    alignment:Alignment.bottomCenter,child:Container(height:v==null?0:(v/max*58).clamp(2.0,58.0).toDouble(),
-    decoration:BoxDecoration(color:scheme.primary.withOpacity(v==now ? .8 : .42),borderRadius:BorderRadius.circular(5))),
+    decoration:BoxDecoration(color:scheme.primary.withOpacity(current ? .8 : .42),borderRadius:BorderRadius.circular(5))),
   )));
   return LedgerSurface(onTap:onTap,padding:const EdgeInsets.all(12),margin:const EdgeInsets.symmetric(horizontal:18,vertical:4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      Row(children:[Expanded(child:Caption(diff!=null&&before!=null&&before>0?(diff>0?'+':'')+(diff/before*100).toStringAsFixed(1).replaceAll('.',',')+'% к прошлому месяцу':'6 месяцев')),if(diff!=null)Flexible(child:TextFont(text:(diff>0?'+':'')+money(diff),fontSize:14,fontWeight:FontWeight.w600,maxLines:1))]),
      const SizedBox(height:4),
      if(known.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(14),child:Caption('Нет данных')))
-     else SizedBox(height:58,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[for(final v in values)bar(v)])),
+     else SizedBox(height:58,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[for(var i=0;i<values.length;i++)bar(values[i],i==values.length-1)])),
      const SizedBox(height:8),Row(children:[for(final p in months)Expanded(child:TextFont(text:shortMonths[int.parse(p.substring(5))-1],fontSize:11,textAlign:TextAlign.center,maxLines:1))]),
     ]));
  }

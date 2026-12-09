@@ -9,6 +9,23 @@ import 'cashew/categoryIcon.dart';
 import 'cashew/textInput.dart';
 import 'ui.dart';
 
+class ServiceIdentityEditor extends StatelessWidget{
+ const ServiceIdentityEditor({super.key,required this.name,required this.icon,required this.color,required this.themeColor,required this.onName,required this.onIcon,required this.onColor,this.nameFocus});
+ final String name,icon;
+ final int color,themeColor;
+ final ValueChanged<String> onName;
+ final VoidCallback onIcon;
+ final ValueChanged<int> onColor;
+ final FocusNode? nameFocus;
+ @override Widget build(BuildContext context)=>Column(children:[
+  Padding(padding:const EdgeInsets.fromLTRB(18,4,18,8),child:Row(children:[
+   AnimatedSwitcher(duration:const Duration(milliseconds:220),child:Tooltip(key:ValueKey('$icon-$color'),message:'Выбрать иконку',child:CategoryIcon(icon:serviceIcon(icon),color:Color(color),size:38,sizePadding:22,onTap:onIcon))),
+   const SizedBox(width:16),
+   Expanded(child:TextInput(labelText:'Название',initialValue:name,focusNode:nameFocus,padding:EdgeInsetsDirectional.zero,bubbly:false,fontSize:21,fontWeight:FontWeight.w600,onChanged:onName)),
+  ])),
+  ServiceColorStrip(color:color,themeColor:themeColor,icon:icon,onChanged:onColor),
+ ]);
+}
 class ServiceIconPicker extends StatefulWidget {
  const ServiceIconPicker({super.key,required this.initial,required this.labels});
  final String initial;
@@ -40,7 +57,7 @@ class _ServiceIconPickerState extends State<ServiceIconPicker>{
   ));
  }
  @override Widget build(BuildContext context){
-  final keys=serviceIcons.keys.where((k)=>norm((widget.labels[k]??k)+' '+k+' '+(tags[k]??'')).contains(norm(query))).toList();
+  final keys=serviceIcons.keys.where((k)=>k!='more'&&norm((widget.labels[k]??k)+' '+k+' '+(tags[k]??'')).contains(norm(query))).toList();
   return Column(children:[
    TextInput(labelText:'Поиск',icon:Symbols.search_rounded,padding:EdgeInsetsDirectional.zero,onChanged:(v)=>setState(()=>query=v)),
    const SizedBox(height:5),
@@ -60,7 +77,7 @@ class ServiceColorStrip extends StatelessWidget{
   return Padding(padding:const EdgeInsets.all(5),child:Tooltip(
    message:theme?'Цвет темы':'#'+v.toRadixString(16).substring(2).toUpperCase(),
    child:Semantics(selected:color==v,button:true,child:AnimatedContainer(
-    duration:const Duration(milliseconds:250),width:55,height:55,
+    duration:const Duration(milliseconds:250),width:44,height:44,
     decoration:BoxDecoration(shape:BoxShape.circle,color:Color(v),border:Border.all(color:ring,width:3)),
     child:Tappable(color:Colors.transparent,borderRadius:500,onTap:()=>onChanged(v),
      child:theme?const Center(child:Icon(Symbols.palette_rounded,color:Colors.white)):const SizedBox.expand()),
@@ -71,14 +88,14 @@ class ServiceColorStrip extends StatelessWidget{
   final result=await cashewSheet<int>(context,'Свой цвет',(_)=>CustomServiceColor(initial:color,icon:icon));
   if(result!=null&&context.mounted)onChanged(result);
  }
- @override Widget build(BuildContext context)=>SizedBox(height:65,child:ListView(
+ @override Widget build(BuildContext context)=>SizedBox(height:54,child:ListView(
   scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:[
    swatch(context,themeColor,theme:true),
    if(color!=themeColor&&!servicePalette.contains(color))swatch(context,color),
    for(final v in servicePalette.where((v)=>v!=themeColor))swatch(context,v),
    Padding(padding:const EdgeInsets.all(5),child:Tooltip(message:'Свой цвет',child:Tappable(
     color:Theme.of(context).colorScheme.secondaryContainer,borderRadius:500,onTap:()=>custom(context),
-    child:const SizedBox(width:55,height:55,child:Icon(Symbols.add_rounded)),
+    child:const SizedBox(width:44,height:44,child:Icon(Symbols.add_rounded)),
    ))),
   ],
  ));

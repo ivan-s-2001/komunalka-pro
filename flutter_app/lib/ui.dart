@@ -22,6 +22,7 @@ const shortMonths=['Янв','Фев','Мар','Апр','Май','Июн','Июл
 String monthName(String p)=>monthNames[int.parse(p.substring(5))-1]+' '+p.substring(0,4);
 String dateLabel(DateTime d)=>d.day.toString().padLeft(2,'0')+'.'+d.month.toString().padLeft(2,'0')+'.'+d.year.toString();
 String money(int? kopecks)=>kopecks==null?'—':NumberFormat('#,##0.00','ru_RU').format(kopecks/100)+' ₽';
+Color creditColor(BuildContext context)=>Theme.of(context).brightness==Brightness.light?const Color(0xff327849):const Color(0xff88c79a);
 String quantity(int? milli)=>milli==null?'—':NumberFormat('#,##0.###','ru_RU').format(milli/1000);
 String rateLabel(Charge c)=>c.rate.isEmpty?'Тариф не задан':c.rate.replaceAll('.',',')+' ₽ / '+c.unit;
 
@@ -35,7 +36,7 @@ const serviceIcons=<String,IconData>{
  'door':Symbols.door_front_door_rounded,'security':Symbols.shield_rounded,
  'car':Symbols.directions_car_rounded,'garage':Symbols.garage_rounded,
  'cleaning':Symbols.cleaning_services_rounded,'person':Symbols.person_rounded,
- 'category':Symbols.category_rounded,'receipt':Symbols.receipt_long_rounded,
+ 'category':Symbols.category_rounded,'receipt':Symbols.receipt_long_rounded,'more':Symbols.more_horiz_rounded,
  'intercom':Symbols.doorbell_rounded,'parking':Symbols.local_parking_rounded,'lift':Symbols.elevator_rounded,
 };
 IconData serviceIcon(String key)=>serviceIcons[key]??Symbols.category_rounded;
@@ -70,7 +71,7 @@ class LedgerSurface extends StatelessWidget{
  final EdgeInsetsGeometry padding,margin;
  @override Widget build(BuildContext context){
   final theme=Theme.of(context);
-  final color=theme.brightness==Brightness.light?Color.alphaBlend(theme.colorScheme.primary.withOpacity(.035),Colors.white):const Color(0xff222427);
+  final color=theme.brightness==Brightness.light?Color.alphaBlend(theme.colorScheme.primary.withOpacity(.045),Colors.white):const Color(0xff222427);
   return Padding(padding:margin,child:Tappable(color:color,borderRadius:18,onTap:onTap,child:Padding(padding:padding,child:child)));
  }
 }
