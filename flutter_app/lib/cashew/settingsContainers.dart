@@ -143,6 +143,7 @@ class SettingsContainer extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if(hasMoreOptionsIcon == true || afterWidget != null)const SizedBox(width:12),
                     hasMoreOptionsIcon == true
                         ? const Icon(Symbols.more_vert_rounded)
                         : SizedBox.shrink(),

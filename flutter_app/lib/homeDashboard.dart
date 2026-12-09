@@ -27,8 +27,9 @@ class HomeMonthCard extends StatelessWidget{
    IconButton(tooltip:'Следующий месяц',onPressed:()=>step(1),icon:const Icon(Symbols.chevron_right_rounded)),
   ]);
   final amount=Tooltip(message:'Открыть расчёт',child:Tappable(color:Colors.transparent,onTap:onDetails,child:Padding(
-   padding:const EdgeInsets.fromLTRB(14,2,14,10),child:Column(children:[
+   padding:const EdgeInsets.fromLTRB(16,4,16,14),child:Column(children:[
     Caption(dateLabel(calc.start)+' — '+dateLabel(calc.end)),
+    const SizedBox(height:6),
     Row(mainAxisAlignment:MainAxisAlignment.center,children:[
      Flexible(child:CountNumber(count:(calc.total??0)/100,initialCount:(calc.total??0)/100,decimals:2,duration:const Duration(milliseconds:220),textBuilder:(v)=>TextFont(text:calc.total==null||!calc.hasInput&&calc.lines.every((c)=>c.amount==null)?'—':money((v*100).round()),fontSize:29,fontWeight:FontWeight.bold,autoSizeText:true,minFontSize:14,maxFontSize:29,maxLines:1))),
      const Icon(Symbols.chevron_right_rounded,size:20),
@@ -36,7 +37,7 @@ class HomeMonthCard extends StatelessWidget{
     if(!complete&&calc.hasInput)const Caption('Черновик'),
    ]),
   )));
-  return Padding(padding:const EdgeInsets.fromLTRB(13,0,13,13),child:ClipRRect(
+  return Padding(padding:const EdgeInsets.fromLTRB(18,0,18,8),child:ClipRRect(
    borderRadius:BorderRadius.circular(20),child:ColoredBox(color:background,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     Padding(padding:const EdgeInsets.fromLTRB(6,4,6,0),child:month),amount,
    ])),
@@ -61,11 +62,11 @@ class HomeTrend extends StatelessWidget{
    alignment:Alignment.bottomCenter,child:Container(height:v==null?0:(v/max*58).clamp(2.0,58.0).toDouble(),
     decoration:BoxDecoration(color:scheme.primary.withOpacity(.7),borderRadius:BorderRadius.circular(5))),
   )));
-  return Padding(padding:const EdgeInsets.symmetric(horizontal:13,vertical:6),child:Tappable(
+  return Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:4),child:Tappable(
    borderRadius:18,color:getColor(context,'lightDarkAccentHeavyLight'),onTap:onTap,child:Padding(
-    padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      Row(children:[const Expanded(child:Caption('6 месяцев')),if(diff!=null)Flexible(child:TextFont(text:(diff>0?'+':'')+money(diff),fontSize:14,fontWeight:FontWeight.bold,maxLines:1))]),
-     if(diff!=null&&before!=null&&before>0)Caption((diff>0?'+':'')+(diff/before*100).toStringAsFixed(1).replaceAll('.',',')+'% к предыдущему месяцу'),
+     if(diff!=null&&before!=null&&before>0)Caption((diff>0?'+':'')+(diff/before*100).toStringAsFixed(1).replaceAll('.',',')+'%'),
      const SizedBox(height:4),
      if(known.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(14),child:Caption('Нет данных')))
      else SizedBox(height:58,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[for(final v in values)bar(v)])),

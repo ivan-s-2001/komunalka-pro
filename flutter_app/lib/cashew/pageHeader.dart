@@ -72,6 +72,29 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
         getCenteredTitleSmall(
             context: context, backButtonEnabled: backButtonEnabled);
 
+    if ((expandedHeight != null && expandedHeight! <= collapsedHeight) ||
+        centeredTitleSmallWithDefault ||
+        appStateSettings["forceSmallHeader"] == true) {
+      final theme=Theme.of(context);
+      return SliverAppBar(
+        pinned:true, floating:false, snap:false,
+        automaticallyImplyLeading:false, toolbarHeight:collapsedHeight,
+        backgroundColor:appBarBackgroundColorStart??theme.scaffoldBackgroundColor,
+        surfaceTintColor:Colors.transparent,
+        elevation:0, scrolledUnderElevation:0,
+        centerTitle:centeredTitleSmallWithDefault,
+        titleSpacing:backButtonEnabled?0:18,
+        leading:backButtonEnabled?IconButton(
+          tooltip:'Назад',onPressed:(){
+            if(appStateSettings["closeNavigationHapticFeedback"]==true)HapticFeedback.mediumImpact();
+            if(onBackButton!=null){onBackButton!();}else{Navigator.maybePop(context);}
+          },icon:Icon(getPlatform()==PlatformOS.isIOS?Symbols.chevron_left_rounded:Symbols.arrow_back_rounded),
+        ):null,
+        title:titleWidget??TextFont(text:title,fontSize:22,fontWeight:FontWeight.bold,maxLines:1,
+          textColor:textColor??theme.colorScheme.onSurface),
+        actions:actions, bottom:bottom,
+      );
+    }
     Widget appBar = SliverAppBar(
       surfaceTintColor: Colors.transparent,
       bottom: bottom,
@@ -112,13 +135,13 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
           ? 0
           : getExpandedHeaderHeight(context, expandedHeight),
       collapsedHeight: collapsedHeight,
-      actions: pushActionsTogether(context, actions),
+      actions: actions,
       flexibleSpace: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
         // print('constraints=' + constraints.toString());
         double expandedHeightCalculated =
             getExpandedHeaderHeight(context, expandedHeight);
-        double percent = 1 -
+        double percent = expandedHeightCalculated<=collapsedHeight?1:1 -
             (constraints.biggest.height -
                     collapsedHeight -
                     MediaQuery.paddingOf(context).top) /
@@ -128,8 +151,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
         String titleString = capitalizeTitle ? title : title;
         return FlexibleSpaceBar(
           centerTitle: centeredTitleWithDefault,
-          titlePadding:
-              EdgeInsetsDirectional.symmetric(vertical: 15, horizontal: 18),
+          titlePadding: EdgeInsetsDirectional.only(start:18,end:18+(actions?.length??0)*48*percent,bottom:15),
           title: MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(1.0)),

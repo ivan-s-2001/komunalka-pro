@@ -138,7 +138,7 @@ class _ServicesPageState extends State<ServicesPage>{
    body:CashewPage(key:widget.pageKey,title:widget.embedded?'Расходы':'Услуги и тарифы',backButton:!widget.embedded,allowDismiss:!widget.embedded&&!dragging,scrollToTop:false,
     actions:const [],
     children:[
-     if(widget.embedded)Padding(padding:const EdgeInsets.fromLTRB(13,0,13,8),child:SegmentedButton<bool>(segments:const [ButtonSegment(value:false,label:Text('Услуги')),ButtonSegment(value:true,label:Text('Разовые'))],selected:{oneOff},onSelectionChanged:(v)=>setState(()=>oneOff=v.first))),
+     if(widget.embedded)Padding(padding:const EdgeInsets.fromLTRB(18,0,18,16),child:SegmentedButton<bool>(segments:const [ButtonSegment(value:false,label:Text('Услуги')),ButtonSegment(value:true,label:Text('Разовые'))],selected:{oneOff},onSelectionChanged:(v)=>setState(()=>oneOff=v.first))),
      if(oneOff)ExpenseList(key:expenseListKey,ledger:ledger,onChange:changed),
      if(!oneOff)TextInput(labelText:'Поиск услуг',icon:Symbols.search_rounded,onChanged:(v)=>setState(()=>search=v)),
      const SizedBox(height:8),

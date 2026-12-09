@@ -11,12 +11,13 @@ import 'textWidgets.dart';
 class CashewPage extends StatefulWidget {
  const CashewPage({super.key,required this.title,this.children=const [],this.slivers=const [],this.actions=const [],
   this.nestedBody,this.subtitle,this.backButton=false,this.onBack,this.footer,this.padding=EdgeInsets.zero,
-  this.largeHeader=true,this.scrollToTop=true,this.allowDismiss=false,this.onDismiss});
+  this.largeHeader=true,this.scrollToTop=true,this.allowDismiss=false,this.onDismiss,this.contentTopSpacing=12,this.contentBottomSpacing=24});
  final String title;
  final List<Widget> children,actions,slivers;
  final Widget? subtitle,footer,nestedBody;
  final bool backButton,largeHeader,scrollToTop,allowDismiss;
  final EdgeInsetsGeometry padding;
+ final double contentTopSpacing,contentBottomSpacing;
  final VoidCallback? onBack,onDismiss;
  @override CashewPageState createState()=>CashewPageState();
 }
@@ -40,8 +41,9 @@ class CashewPageState extends State<CashewPage> with TickerProviderStateMixin {
  @override void initState(){super.initState();scroll.addListener(onScroll);}
  void onScroll(){
   if(!mounted||!scroll.hasClients)return;
-  final h=getExpandedHeaderHeight(context,widget.largeHeader?null:56);
-  final progress=(scroll.offset/math.max(1,h-56)).clamp(0.0,1.0).toDouble();
+  final compact=!widget.largeHeader||appStateSettings['forceSmallHeader']==true||getCenteredTitleSmall(context:context,backButtonEnabled:widget.backButton);
+  final h=getExpandedHeaderHeight(context,compact?56:null);
+  final progress=compact?0.0:(scroll.offset/math.max(1,h-56)).clamp(0.0,1.0).toDouble();
   final nextOpacity=.5+.5*progress;
   if(opacity.value!=nextOpacity)opacity.value=nextOpacity;
   if(shift.value!=progress)shift.value=progress;
@@ -73,9 +75,10 @@ class CashewPageState extends State<CashewPage> with TickerProviderStateMixin {
     centeredTitleSmall:widget.largeHeader?null:false);
   final view=widget.nestedBody!=null?NestedScrollView(key:nestedKey,controller:scroll,headerSliverBuilder:(_,__)=>[header],body:widget.nestedBody!):CustomScrollView(controller:scroll,slivers:[
    header,
+   SliverToBoxAdapter(child:SizedBox(height:widget.contentTopSpacing)),
    SliverPadding(padding:widget.padding,sliver:SliverList(delegate:SliverChildListDelegate(widget.children))),
    ...widget.slivers,
-   const SliverToBoxAdapter(child:SizedBox(height:24)),
+   SliverToBoxAdapter(child:SizedBox(height:widget.contentBottomSpacing)),
   ]);
   final page=Column(children:[Expanded(child:Stack(children:[
      Positioned.fill(child:view),

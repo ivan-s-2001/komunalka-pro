@@ -12,7 +12,7 @@ import 'domain.dart';
 import 'periodPicker.dart';
 import 'ui.dart';
 
-const expenseMethods={'fixed':'Фиксированный вычет','target':'Сниженная плата','percent':'Процент','parts':'Равными частями','full':'Полный зачёт','direct':'Прямой возврат','custom':'По месяцам'};
+const expenseMethods={'fixed':'Фиксированный вычет','target':'Фиксированный итог','percent':'Процент','parts':'Равными частями','full':'Полный зачёт','direct':'Прямой возврат','custom':'По месяцам'};
 String expenseSubtitle(Ledger l,Expense e){
  if(e.status=='none')return 'За свой счёт';
  if(e.status=='pending')return 'На согласовании';
@@ -54,7 +54,7 @@ class ExpenseEditor extends StatefulWidget{
 }
 class _ExpenseEditorState extends State<ExpenseEditor>{
  Expense? get old=>widget.original;
- late String name=old?.name??'',amount=old==null?'':decimal(old!.amount,2),icon=old?.icon??'repair',status=old?.status??'none',method=old?.method??'fixed',service=old?.serviceId??(widget.ledger.services.any((s)=>s.id=='rent')?'rent':''),start=old?.start??duePeriod(),note=old?.note??'';
+ late String name=old?.name??'',amount=old==null?'':decimal(old!.amount,2),icon=old?.icon??'repair',status=old?.status??'none',method=old?.method??'fixed',start=old?.start??duePeriod(),note=old?.note??'';
  late int color=old?.color??0xffb78952;
  late DateTime date=old==null?DateTime.now():DateTime.parse(old!.date);
  late bool partial=old!=null&&old!.approved!=old!.amount;
@@ -63,7 +63,7 @@ class _ExpenseEditorState extends State<ExpenseEditor>{
  late final schedule=Map<String,int>.of(old?.schedule??{});
  String? error;
  bool allowPop=false,closing=false;
- bool get dirty=>name!=(old?.name??'')||amount!=(old==null?'':decimal(old!.amount,2))||icon!=(old?.icon??'repair')||color!=(old?.color??0xffb78952)||status!=(old?.status??'none')||note!=(old?.note??'')||old!=null&&(date.toIso8601String()!=old!.date||method!=old!.method||service!=old!.serviceId||start!=old!.start||approval!=old!.approved||parameter!=old!.parameter||schedule.toString()!=old!.schedule.toString());
+ bool get dirty=>name!=(old?.name??'')||amount!=(old==null?'':decimal(old!.amount,2))||icon!=(old?.icon??'repair')||color!=(old?.color??0xffb78952)||status!=(old?.status??'none')||note!=(old?.note??'')||old!=null&&(date.toIso8601String()!=old!.date||method!=old!.method||start!=old!.start||approval!=old!.approved||parameter!=old!.parameter||schedule.toString()!=old!.schedule.toString());
  void finish(Expense? result){if(!mounted)return;setState(()=>allowPop=true);WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)Navigator.pop(context,result);});}
  Future<void> back()async{if(closing)return;if(!dirty){finish(null);return;}closing=true;final ok=await ask(context,'Отменить изменения?','Несохранённые изменения будут потеряны.','Отменить');closing=false;if(ok==true&&mounted)finish(null);}
  int get minimum=>old==null?0:widget.ledger.credited(old!.id)+old!.returned;
@@ -88,18 +88,22 @@ class _ExpenseEditorState extends State<ExpenseEditor>{
  void save(){
   final a=costValue,b=approval,p=parameter;
   if(name.trim().isEmpty||a==null||a<=0||b==null||b>a||b<minimum||
-    (status=='approved'&&(b<=0||p==null||p<0||(method=='percent'&&(p<=0||p>10000))||(method=='parts'&&(p<=0||p>120))||(method=='fixed'&&p==0)||(method=='custom'&&schedule.values.every((v)=>v==0))||(method!='direct'&&service.isEmpty)))){
+    (status=='approved'&&(b<=0||p==null||p<0||(method=='percent'&&(p<=0||p>10000))||(method=='parts'&&(p<=0||p>120))||(method=='fixed'&&p==0)||(method=='custom'&&schedule.values.every((v)=>v==0))))){
    setState(()=>error='Проверьте сумму и условия');return;
   }
-  finish(Expense(id:old?.id??'expense-'+DateTime.now().microsecondsSinceEpoch.toString(),name:name.trim(),date:date.toIso8601String(),amount:a,icon:icon,color:color,status:status,approved:b,method:method,serviceId:service,start:start,parameter:p??0,paused:old?.paused??false,note:note.trim(),returns:List.of(old?.returns??[]),schedule:Map.of(schedule)));
+  finish(Expense(id:old?.id??'expense-'+DateTime.now().microsecondsSinceEpoch.toString(),name:name.trim(),date:date.toIso8601String(),amount:a,icon:icon,color:color,status:status,approved:b,method:method,start:start,parameter:p??0,paused:old?.paused??false,note:note.trim(),returns:List.of(old?.returns??[]),schedule:Map.of(schedule)));
  }
  @override Widget build(BuildContext context){
-  final choices=widget.ledger.services.where((s)=>s.until==null||s.id==service).toList();
   return PopScope<Expense>(canPop:allowPop||!dirty,onPopInvokedWithResult:(didPop,_) {if(!didPop)back();},child:Scaffold(body:CashewPage(title:old==null?'Новый расход':'Редактировать',backButton:true,onBack:back,allowDismiss:true,onDismiss:back,footer:SaveBottomButton(label:'Сохранить',onTap:save),children:[
+   const SizedBox(height:12),
    Center(child:CategoryIcon(icon:serviceIcon(icon),color:Color(color),size:50,sizePadding:30,onTap:chooseIcon)),
+   const SizedBox(height:8),
    ServiceColorStrip(color:color,themeColor:widget.ledger.accent,icon:icon,onChanged:(v)=>setState(()=>color=v)),
+   const SizedBox(height:12),
    TextInput(labelText:'Название',initialValue:name,onChanged:(v)=>setState(()=>name=v)),
-   Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:NumericField(label:'Сумма',value:amount,onChanged:(v)=>setState(()=>amount=v))),
+   const SizedBox(height:16),
+   Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:NumericField(label:'Сумма, ₽',value:amount,onChanged:(v)=>setState(()=>amount=v))),
+   const SizedBox(height:8),
    SettingsRow(title:'Дата',icon:Symbols.calendar_month_rounded,value:dateLabel(date),onTap:chooseDate),
    Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     DropdownButtonFormField<String>(value:status,decoration:const InputDecoration(labelText:'Компенсация'),items:const [
@@ -111,10 +115,9 @@ class _ExpenseEditorState extends State<ExpenseEditor>{
      const SizedBox(height:12),
      DropdownButtonFormField<String>(value:method,isExpanded:true,decoration:const InputDecoration(labelText:'Способ'),items:[for(final e in expenseMethods.entries)DropdownMenuItem(value:e.key,child:Text(e.value))],onChanged:(v)=>setState(()=>method=v!)),
      if(method!='direct')...[
-      const SizedBox(height:12),
-      DropdownButtonFormField<String>(value:choices.any((s)=>s.id==service)?service:null,isExpanded:true,decoration:const InputDecoration(labelText:'Услуга'),items:[for(final s in choices)DropdownMenuItem(value:s.id,child:Text(s.name))],onChanged:(v)=>setState(()=>service=v!)),
-      const SizedBox(height:12),
-      if(['fixed','target','percent','parts'].contains(method))NumericField(key:ValueKey(method),label:method=='fixed'?'Вычет в месяц, ₽':method=='target'?'Плата в месяц, ₽':method=='percent'?'Процент':'Месяцев',value:values[method]??'',onChanged:(v)=>setState(()=>values[method]=v)),
+
+      const SizedBox(height:16),
+      if(['fixed','target','percent','parts'].contains(method))NumericField(key:ValueKey(method),label:method=='fixed'?'Вычет в месяц, ₽':method=='target'?'Итого в месяц, ₽':method=='percent'?'Процент':'Месяцев',value:values[method]??'',onChanged:(v)=>setState(()=>values[method]=v)),
       if(method=='custom')...[
        for(final entry in schedule.entries)SettingsRow(title:monthName(entry.key),icon:Symbols.calendar_month_rounded,value:money(entry.value),onTap:()=>setState(()=>schedule.remove(entry.key))),
        TextButton(onPressed:addSchedule,child:const Text('Добавить месяц')),
@@ -123,6 +126,7 @@ class _ExpenseEditorState extends State<ExpenseEditor>{
      ],
     ],
    ])),
+   const SizedBox(height:4),
    TextInput(labelText:'Заметка',initialValue:note,onChanged:(v)=>setState(()=>note=v)),
    if(error!=null)Padding(padding:const EdgeInsets.all(18),child:Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error))),
   ])));

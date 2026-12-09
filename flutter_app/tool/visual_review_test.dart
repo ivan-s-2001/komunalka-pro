@@ -11,6 +11,7 @@ import 'package:komunalka_flutter/domain.dart';
 import 'package:komunalka_flutter/main.dart';
 import 'package:komunalka_flutter/ui.dart';
 import 'package:komunalka_flutter/serviceEditor.dart';
+import 'package:komunalka_flutter/expenses.dart';
 import 'package:komunalka_flutter/adjustmentEditor.dart';
 import 'package:komunalka_flutter/cashew/navigationSidebar.dart';
 
@@ -82,6 +83,8 @@ void main(){
     setup(t,profile.value);
     await t.pumpWidget(wrap(Komunalka(ledger:fixture(theme))));
     await snap(t,tag+'-01-home');
+    await t.drag(find.byType(CustomScrollView).first,const Offset(0,-120));await snap(t,tag+'-01-home-scroll');
+    await tab(t,'Главная');
     await tab(t,'История');await snap(t,tag+'-02-history');
     final historyRow=find.text(monthNames[int.parse(duePeriod().substring(5))-1]).first;
     await t.ensureVisible(historyRow);await t.tap(historyRow);await snap(t,tag+'-02-history-detail');
@@ -124,6 +127,9 @@ void main(){
     await t.pumpWidget(const SizedBox.shrink());await t.pumpAndSettle();
     await t.pumpWidget(editorHost(AdjustmentEditor(period:duePeriod(),original:Adjustment('Согласованный вычет',-50000)),theme));
     await snap(t,tag+'-09-adjustment');
+    await t.pumpWidget(const SizedBox.shrink());await t.pumpAndSettle();
+    await t.pumpWidget(editorHost(ExpenseEditor(ledger:l,original:Expense(id:'r',name:'Ремонт',date:DateTime.now().toIso8601String(),amount:3000000,approved:3000000,status:'approved',start:duePeriod(),parameter:400000)),theme));
+    await snap(t,tag+'-09-expense-editor');
    });
   }
  }

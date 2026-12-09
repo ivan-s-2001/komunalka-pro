@@ -109,8 +109,8 @@ class _KomunalkaState extends State<Komunalka>{
  List<Widget> pageActions(BuildContext ctx)=>[IconButton(onPressed:()=>menu(ctx),icon:const Icon(Symbols.more_vert_rounded),tooltip:'Меню')];
  Widget home(BuildContext ctx){
   final overview=HomeMonthCard(calc:calc,onSelect:selectPeriod,onCalendar:()=>monthPicker(ctx),onDetails:()=>openCalculation(ctx));
-  final trend=Column(children:[SectionTitle('Динамика',action:()=>chooseTab(3),icon:Symbols.chevron_right_rounded,tooltip:'Аналитика'),HomeTrend(ledger:ledger,period:period,onTap:()=>chooseTab(3))]);
-  return CashewPage(key:pageKeys[0],title:'Главная',largeHeader:false,actions:[
+  final trend=Column(children:[SectionTitle('Динамика',compact:true,action:()=>chooseTab(3),icon:Symbols.chevron_right_rounded,tooltip:'Аналитика'),HomeTrend(ledger:ledger,period:period,onTap:()=>chooseTab(3))]);
+  return CashewPage(key:pageKeys[0],title:'Главная',largeHeader:false,contentTopSpacing:12,contentBottomSpacing:16,actions:[
    IconButton(onPressed:()=>homeSettings(ctx),icon:const Icon(Symbols.more_vert_rounded),tooltip:'Настроить главную'),
   ],children:[
    LayoutBuilder(builder:(context,c){
@@ -120,20 +120,19 @@ class _KomunalkaState extends State<Komunalka>{
     final show=ordered.length<=limit?ordered:ordered.take(limit-1).toList();
     final rest=ordered.skip(show.length).toList();
     final rows=Column(children:[
-     Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:Row(children:[
-      const Expanded(child:TextFont(text:'Расчёт',fontSize:21,fontWeight:FontWeight.bold)),
+     SectionTitle('Расчёт',compact:true,actions:[
       if(calc.lines.any((c)=>c.kind=='meter'))IconButton(tooltip:'Внести показания',onPressed:()=>readings(ctx),icon:const Icon(Symbols.edit_rounded)),
       IconButton(tooltip:'Полный расчёт',onPressed:()=>openCalculation(ctx),icon:const Icon(Symbols.chevron_right_rounded)),
-     ])),
+     ]),
      for(final line in show)ChargeRow(line:line,subtitle:chargeSummary(line),value:money(line.amount),compact:true,onTap:()=>lineSheet(ctx,line)),
-     if(rest.isNotEmpty)LedgerRow(leading:const Icon(Symbols.more_horiz_rounded,size:28),title:'Ещё '+rest.length.toString()+' услуг',value:money(rest.any((l)=>l.amount==null)?null:rest.fold<int>(0,(sum,l)=>sum+l.amount!)),compact:true,onTap:()=>openCalculation(ctx)),
+     if(rest.isNotEmpty)LedgerRow(leading:ServiceGlyph(icon:'category',color:Theme.of(context).colorScheme.secondary.value,size:18),title:'Ещё '+rest.length.toString()+' услуг',value:money(rest.any((l)=>l.amount==null)?null:rest.fold<int>(0,(sum,l)=>sum+l.amount!)),compact:true,onTap:()=>openCalculation(ctx)),
      if(calc.allCredits.isNotEmpty)LedgerRow(leading:const ServiceGlyph(icon:'repair',color:0xff789b82,size:18),title:calc.allCredits.length==1?calc.allCredits.first.name:'Компенсации',subtitle:calc.allCredits.length==1?'Компенсация':'',value:money(-calc.creditTotal),compact:true,onTap:()=>openCalculation(ctx)),
      if(calc.adjustments.isNotEmpty)LedgerRow(leading:const Icon(Symbols.receipt_long_rounded),title:'Корректировки',value:money(calc.adjustments.fold<int>(0,(a,b)=>a+b.kopecks)),compact:true,onTap:()=>openCalculation(ctx)),
      if(calc.lines.isEmpty)SettingsRow(title:'Добавить услугу',icon:Symbols.add_rounded,onTap:()=>chooseTab(2)),
     ]);
-    final left=Column(children:[overview,rows]);
+    final left=Column(children:[overview,const SizedBox(height:4),rows]);
     if(!ledger.showHomeGraph)return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:620),child:left));
-    return c.maxWidth>=850?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:left),Expanded(child:trend)]):Column(children:[left,trend]);
+    return c.maxWidth>=850?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:left),Expanded(child:trend)]):Column(children:[left,const SizedBox(height:12),trend]);
    }),
   ]);
  }
@@ -357,9 +356,9 @@ class _KomunalkaState extends State<Komunalka>{
  }
  Future<void> backup(BuildContext ctx)async{
   await cashewSheet(ctx,'Резервные копии',(s)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   const Caption('Все данные хранятся на устройстве. Поддерживаются JSON-копии v1–v4.'),
+   const Caption('Все данные хранятся на устройстве. Поддерживаются JSON-копии v1–v5.'),
    const SizedBox(height:14),Primary('Экспорт JSON',()async{
-    try{await Share.shareXFiles([XFile.fromData(utf8.encode(ledger.encode()),mimeType:'application/json')],fileNameOverrides:['kvartplata-backup-v4.json']);}
+    try{await Share.shareXFiles([XFile.fromData(utf8.encode(ledger.encode()),mimeType:'application/json')],fileNameOverrides:['kvartplata-backup-v5.json']);}
     catch(e){message('Не удалось экспортировать копию: '+e.toString());}
    },icon:Symbols.download_rounded),
    const SizedBox(height:8),Primary('Восстановить из JSON',(){Navigator.pop(s);restore(ctx);},icon:Symbols.upload_rounded),

@@ -4,13 +4,26 @@ import 'package:komunalka_flutter/main.dart';
 import 'package:komunalka_flutter/domain.dart';
 import 'package:komunalka_flutter/homeDashboard.dart';
 void main(){
+ testWidgets('compact header stays fixed and action remains accessible when scrolling',(t)async{
+  t.view.physicalSize=const Size(390,500);t.view.devicePixelRatio=1;
+  addTearDown(t.view.resetPhysicalSize);addTearDown(t.view.resetDevicePixelRatio);
+  await t.pumpWidget(Komunalka(ledger:Ledger.empty()));await t.pumpAndSettle();
+  final header=find.descendant(of:find.byType(SliverAppBar),matching:find.text('Главная'));
+  final action=find.byTooltip('Настроить главную');
+  final before=t.getRect(header),button=t.getRect(action);
+  await t.drag(find.byType(CustomScrollView).first,const Offset(0,-160));await t.pumpAndSettle();
+  expect(t.getRect(header),before);expect(t.getRect(action),button);
+  expect(before.right,lessThanOrEqualTo(button.left));
+  expect(t.takeException(),isNull);
+ });
+
  testWidgets('compact dashboard keeps compensation and trend visible, full calculation has all charges',(t)async{
   t.view.physicalSize=const Size(390,844);t.view.devicePixelRatio=1;
   addTearDown(t.view.resetPhysicalSize);addTearDown(t.view.resetDevicePixelRatio);
   final l=Ledger.empty();l.services.removeWhere((s)=>s.id!='rent');
   final p=duePeriod();l.services.first.rates[p]='12000';
   for(var i=0;i<7;i++){l.services.add(Service(id:'extra-'+i.toString(),name:'Услуга '+i.toString(),kind:'fixed',unit:'мес.',icon:'category',color:0xff7086ae,start:p,rates:{p:'100'}));}
-  l.putExpense(Expense(id:'r',name:'Ремонт',date:DateTime.now().toIso8601String(),amount:3000000,approved:3000000,status:'approved',serviceId:'rent',start:p,parameter:400000));
+  l.putExpense(Expense(id:'r',name:'Ремонт',date:DateTime.now().toIso8601String(),amount:3000000,approved:3000000,status:'approved',start:p,parameter:400000));
   await t.pumpWidget(Komunalka(ledger:l));await t.pumpAndSettle();
   expect(find.text('Ещё 5 услуг'),findsOneWidget);
   expect(find.text('Ремонт'),findsOneWidget);

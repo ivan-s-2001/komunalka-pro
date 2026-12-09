@@ -120,10 +120,10 @@ class ExpenseReturn {
 class Expense {
   Expense({required this.id,required this.name,required this.date,required this.amount,
     this.icon='repair',this.color=0xffb78952,this.status='none',this.approved=0,
-    this.method='fixed',this.serviceId='',this.start='2026-12',this.parameter=0,
+    this.method='fixed',this.start='2026-12',this.parameter=0,
     this.paused=false,this.note='',List<ExpenseReturn>? returns,Map<String,int>? schedule})
     :returns=returns??[],schedule=schedule??{};
-  final String id,name,date,icon,status,method,serviceId,start,note;
+  final String id,name,date,icon,status,method,start,note;
   final int amount,color,approved,parameter;
   bool paused;
   final List<ExpenseReturn> returns;
@@ -141,20 +141,20 @@ class Expense {
       default:return 0;
     }
   }
-  Map<String,dynamic> toJson()=>{'id':id,'name':name,'date':date,'amount':amount,'icon':icon,'color':color,'status':status,'approved':approved,'method':method,'serviceId':serviceId,'start':start,'parameter':parameter,'paused':paused,'note':note,'returns':returns.map((r)=>r.toJson()).toList(),'schedule':schedule};
+  Map<String,dynamic> toJson()=>{'id':id,'name':name,'date':date,'amount':amount,'icon':icon,'color':color,'status':status,'approved':approved,'method':method,'start':start,'parameter':parameter,'paused':paused,'note':note,'returns':returns.map((r)=>r.toJson()).toList(),'schedule':schedule};
   factory Expense.fromJson(Map<String,dynamic> j){
-    final e=Expense(id:stringOf(j['id']),name:stringOf(j['name']),date:stringOf(j['date']),amount:j['amount'] as int,icon:stringOf(j['icon']),color:j['color'] as int,status:stringOf(j['status']),approved:j['approved'] as int,method:stringOf(j['method']),serviceId:stringOf(j['serviceId']),start:stringOf(j['start']),parameter:j['parameter'] as int,paused:j['paused'] as bool,note:stringOf(j['note']),returns:(j['returns'] as List).map((v)=>ExpenseReturn.fromJson(mapOf(v))).toList(),schedule:Map<String,int>.from(j['schedule'] as Map? ?? {}));
+    final e=Expense(id:stringOf(j['id']),name:stringOf(j['name']),date:stringOf(j['date']),amount:j['amount'] as int,icon:stringOf(j['icon']),color:j['color'] as int,status:stringOf(j['status']),approved:j['approved'] as int,method:stringOf(j['method']),start:stringOf(j['start']),parameter:j['parameter'] as int,paused:j['paused'] as bool,note:stringOf(j['note']),returns:(j['returns'] as List).map((v)=>ExpenseReturn.fromJson(mapOf(v))).toList(),schedule:Map<String,int>.from(j['schedule'] as Map? ?? {}));
     if(e.id.isEmpty||e.name.trim().isEmpty||DateTime.tryParse(e.date)==null||e.amount<=0||e.amount>maxSafe||e.approved<0||e.approved>e.amount||e.returned>e.approved||!['none','pending','approved'].contains(e.status)||!['fixed','target','percent','parts','full','direct','custom'].contains(e.method)||!validPeriod(e.start)||e.start=='9999-12'||e.parameter<0||e.parameter>maxSafe||(e.method=='percent'&&e.parameter>10000)||e.schedule.entries.any((v)=>!validPeriod(v.key)||v.value<0||v.value>maxSafe))throw const FormatException('Разовый расход');
     return e;
   }
 }
 class ExpenseCredit {
-  ExpenseCredit(this.expenseId,this.serviceId,this.name,this.amount);
-  final String expenseId,serviceId,name;
+  ExpenseCredit(this.expenseId,this.name,this.amount);
+  final String expenseId,name;
   final int amount;
-  Map<String,dynamic> toJson()=>{'expenseId':expenseId,'serviceId':serviceId,'name':name,'amount':amount};
+  Map<String,dynamic> toJson()=>{'expenseId':expenseId,'name':name,'amount':amount};
   factory ExpenseCredit.fromJson(Map<String,dynamic> j){
-    final c=ExpenseCredit(stringOf(j['expenseId']),stringOf(j['serviceId']),stringOf(j['name']),j['amount'] as int);
+    final c=ExpenseCredit(stringOf(j['expenseId']),stringOf(j['name']),j['amount'] as int);
     if(c.amount<=0||c.amount>maxSafe)throw const FormatException('Зачёт');
     return c;
   }
@@ -181,9 +181,10 @@ class Calculation {
   bool get calculated=>complete&&previewCredits.isEmpty;
   bool get complete=>lines.isNotEmpty&&lines.every((x)=>x.amount!=null)&&knownTotal!=null;
   bool get hasInput=>adjustments.isNotEmpty||credits.isNotEmpty||note.isNotEmpty||lines.any((x)=>x.current.isNotEmpty)||complete;
+  BigInt get grossAmount=>lines.fold(BigInt.zero,(BigInt a,c)=>a+BigInt.from(c.amount??0))+adjustments.fold(BigInt.zero,(BigInt a,c)=>a+BigInt.from(c.kopecks));
+  int get compensationBase=>grossAmount<=BigInt.zero?0:grossAmount>BigInt.from(maxSafe)?maxSafe:grossAmount.toInt();
   int? get knownTotal {
-    final sum=lines.fold(BigInt.zero,(BigInt a,c)=>a+BigInt.from(c.amount??0))+
-      adjustments.fold(BigInt.zero,(BigInt a,c)=>a+BigInt.from(c.kopecks))-BigInt.from(creditTotal);
+    final sum=grossAmount-BigInt.from(creditTotal);
     if(sum.abs()>BigInt.from(maxSafe))return null;
     return sum.toInt();
   }
@@ -236,16 +237,17 @@ class Ledger {
   }
   int credited(String id)=>periods.values.expand((c)=>c.credits).where((c)=>c.expenseId==id).fold(0,(a,c)=>a+c.amount);
   int remaining(Expense e)=>math.max(0,e.approved-e.returned-credited(e.id));
-  List<ExpenseCredit> allocateCredits(String period,Map<String,int> base,List<ExpenseCredit> existing,Map<String,int> remainingById){
-    final capacity=Map<String,int>.of(base);
-    for(final cr in existing){capacity[cr.serviceId]=math.max(0,(capacity[cr.serviceId]??0)-cr.amount);}
+  List<ExpenseCredit> allocateCredits(String period,int base,List<ExpenseCredit> existing,Map<String,int> remainingById){
+    var capacity=math.max(0,base-existing.fold<int>(0,(sum,c)=>sum+c.amount));
     final result=<ExpenseCredit>[];
     for(final e in expenses){
       if(existing.any((x)=>x.expenseId==e.id))continue;
-      final amount=math.min(remainingById[e.id]??0,math.min(capacity[e.serviceId]??0,e.requested(period,base[e.serviceId]??0)));
+      // Target amount is a floor on the remaining bill; percentage is of the
+      // complete bill before compensation. All agreements share the same cap.
+      final amount=math.min(remainingById[e.id]??0,math.min(capacity,e.requested(period,e.method=='target'?capacity:base)));
       if(amount<=0)continue;
-      result.add(ExpenseCredit(e.id,e.serviceId,e.name,amount));
-      capacity[e.serviceId]=(capacity[e.serviceId]??0)-amount;
+      result.add(ExpenseCredit(e.id,e.name,amount));
+      capacity-=amount;
       remainingById[e.id]=(remainingById[e.id]??0)-amount;
     }
     return result;
@@ -253,7 +255,7 @@ class Ledger {
   void refreshCredits(){
     final remainingById={for(final e in expenses)e.id:remaining(e)};
     for(final c in periods.values){
-      c.previewCredits=c.creditsFinalized?[]:allocateCredits(c.period,{for(final line in c.lines)line.id:line.amount??0},c.credits,Map.of(remainingById));
+      c.previewCredits=c.creditsFinalized?[]:allocateCredits(c.period,c.compensationBase,c.credits,Map.of(remainingById));
     }
   }
   Map<String,List<ExpenseCredit>> forecastCredits(String start,{int months=120}){
@@ -266,7 +268,8 @@ class Ledger {
       if(p=='9999-12')break;
       final c=periods[p];
       if(c?.creditsFinalized==true)continue;
-      final base=c==null?{for(final s in services.where((x)=>x.activeAt(p)&&x.kind=='fixed'))s.id:scaled(s.rateAt(p),2)??0}:{for(final l in c.lines)l.id:l.amount??0};
+      // Only known fixed charges enter an unopened month's estimate.
+      final base=c?.compensationBase??services.where((s)=>s.activeAt(p)&&s.kind=='fixed').fold<int>(0,(sum,s)=>math.min(maxSafe,sum+(scaled(s.rateAt(p),2)??0)));
       final credits=allocateCredits(p,base,c?.credits??[],remainingById);
       if(credits.isNotEmpty)result[p]=credits;
     }
@@ -274,11 +277,11 @@ class Ledger {
   }
   void commitCredits(Calculation c){
     if(!c.complete){refreshCredits();return;}
-    final capacity={for(final line in c.lines)line.id:line.amount??0};
+    var capacity=c.compensationBase;
     final kept=<ExpenseCredit>[];
     for(final cr in c.credits){
-      final amount=math.min(cr.amount,capacity[cr.serviceId]??0);
-      if(amount>0){kept.add(ExpenseCredit(cr.expenseId,cr.serviceId,cr.name,amount));capacity[cr.serviceId]=(capacity[cr.serviceId]??0)-amount;}
+      final amount=math.min(cr.amount,capacity);
+      if(amount>0){kept.add(ExpenseCredit(cr.expenseId,cr.name,amount));capacity-=amount;}
     }
     c.credits..clear()..addAll(kept);
     refreshCredits();
@@ -296,13 +299,13 @@ class Ledger {
     }
     refreshCredits();
   }
-  Map<String,dynamic> toJson()=>{'version':4,'cycleDay':cycleDay,'paymentDay':paymentDay,'theme':theme,'accent':accent,'numberAnimation':numberAnimation,'compactHeaders':compactHeaders,'closeHaptics':closeHaptics,'showHomeMeters':showHomeMeters,'showHomeCharges':showHomeCharges,'showHomeGraph':showHomeGraph,
+  Map<String,dynamic> toJson()=>{'version':5,'cycleDay':cycleDay,'paymentDay':paymentDay,'theme':theme,'accent':accent,'numberAnimation':numberAnimation,'compactHeaders':compactHeaders,'closeHaptics':closeHaptics,'showHomeMeters':showHomeMeters,'showHomeCharges':showHomeCharges,'showHomeGraph':showHomeGraph,
     'expenses':expenses.map((e)=>e.toJson()).toList(),'services':services.map((e)=>e.toJson()).toList(),'periods':periods.map((k,v)=>MapEntry(k,v.toJson()))};
   String encode()=>jsonEncode(toJson());
   factory Ledger.decode(String data) {
     final j=mapOf(jsonDecode(data));
     if(j['version']==1||j['version']==2)return Ledger.legacy(j);
-    if(j['version']!=3&&j['version']!=4)throw const FormatException('Неизвестная версия копии');
+    if(j['version']!=3&&j['version']!=4&&j['version']!=5)throw const FormatException('Неизвестная версия копии');
     final l=Ledger(expenses:(j['expenses'] as List? ?? []).map((v)=>Expense.fromJson(mapOf(v))).toList(),services:(j['services'] as List).map((e)=>Service.fromJson(mapOf(e))).toList(),
       periods:mapOf(j['periods']).map((k,v)=>MapEntry(k,Calculation.fromJson(mapOf(v)))),
       cycleDay:j['cycleDay'] as int,paymentDay:j['paymentDay'] as int?,theme:stringOf(j['theme']),accent:j['accent'] as int,numberAnimation:j['numberAnimation'] as bool? ?? true,compactHeaders:j['compactHeaders'] as bool? ?? false,closeHaptics:j['closeHaptics'] as bool? ?? true,showHomeMeters:j['showHomeMeters'] as bool? ?? true,showHomeCharges:j['showHomeCharges'] as bool? ?? true,showHomeGraph:j['showHomeGraph'] as bool? ?? true);

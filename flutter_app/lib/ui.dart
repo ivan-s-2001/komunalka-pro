@@ -93,7 +93,7 @@ class LedgerRow extends StatelessWidget{
   padding:const EdgeInsets.symmetric(horizontal:10,vertical:2),child:Tappable(
    color:selected?Theme.of(context).colorScheme.secondaryContainer:Colors.transparent,
    borderRadius:12,onTap:onTap,onLongPress:onLongPress,
-   child:Padding(padding:EdgeInsetsDirectional.fromSTEB(10,compact?3:10,8,compact?3:10),child:Row(children:[
+   child:Padding(padding:EdgeInsetsDirectional.fromSTEB(8,compact?4:10,8,compact?4:10),child:ConstrainedBox(constraints:const BoxConstraints(minHeight:40),child:Row(children:[
     leading,const SizedBox(width:12),
     Expanded(child:LayoutBuilder(builder:(ctx,constraints)=>Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -107,7 +107,7 @@ class LedgerRow extends StatelessWidget{
      ])),
     ]))),
     if(onTap!=null)...[const SizedBox(width:4),const Icon(Symbols.chevron_right_rounded,size:18)],
-   ]))));
+   ])))));
 }
 class ChargeRow extends StatelessWidget{
  const ChargeRow({super.key,required this.line,required this.subtitle,required this.value,this.onTap,this.compact=false});
@@ -117,11 +117,13 @@ class ChargeRow extends StatelessWidget{
   title:line.name,subtitle:subtitle,value:value,onTap:onTap,compact:compact);
 }
 class SectionTitle extends StatelessWidget{
- const SectionTitle(this.title,{super.key,this.action,this.icon=Symbols.edit_rounded,this.tooltip='Изменить'});
- final String title,tooltip;final VoidCallback? action;final IconData icon;
- @override Widget build(BuildContext context)=>Padding(padding:const EdgeInsetsDirectional.fromSTEB(18,16,12,4),
+ const SectionTitle(this.title,{super.key,this.action,this.icon=Symbols.edit_rounded,this.tooltip='Изменить',this.actions=const [],this.compact=false});
+ final String title,tooltip;
+ final List<Widget> actions;
+ final bool compact;final VoidCallback? action;final IconData icon;
+ @override Widget build(BuildContext context)=>Padding(padding:EdgeInsetsDirectional.fromSTEB(18,compact?4:16,12,compact?4:8),
   child:Row(children:[Expanded(child:TextFont(text:title,fontSize:21,fontWeight:FontWeight.bold,maxLines:2)),
-   if(action!=null)IconButton(icon:Icon(icon),tooltip:tooltip,onPressed:action)]));
+   ...actions,if(action!=null)IconButton(icon:Icon(icon),tooltip:tooltip,onPressed:action)]));
 }
 // All utility menus use the extracted Cashew settings row, not a second style.
 class SettingsRow extends StatelessWidget{
