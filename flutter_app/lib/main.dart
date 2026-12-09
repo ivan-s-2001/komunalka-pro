@@ -23,6 +23,7 @@ import 'adjustmentEditor.dart';
 import 'serviceEditor.dart';
 import 'statistics.dart';
 import 'history.dart';
+import 'cashew/settingsContainers.dart';
 import 'onboarding.dart';
 import 'settings.dart';
 import 'cashew/globalSnackbar.dart';
@@ -52,7 +53,7 @@ class _KomunalkaState extends State<Komunalka>{
  final messenger=GlobalKey<ScaffoldMessengerState>();
  final snackbar=GlobalKey<GlobalSnackbarState>();
  final navigator=GlobalKey<NavigatorState>();
- final pageKeys=List.generate(3,(_)=>GlobalKey<CashewPageState>());
+ final pageKeys=List.generate(4,(_)=>GlobalKey<CashewPageState>());
  void chooseTab(int index){
   FocusManager.instance.primaryFocus?.unfocus();
   if(index==tab){pageKeys[index].currentState?.scrollToStart();}
@@ -89,7 +90,7 @@ class _KomunalkaState extends State<Komunalka>{
     if(onboarding)return Onboarding(onStart:(day)async{final next=Ledger.empty()..cycleDay=day;await finishOnboarding(next);},onRestore:()async{final next=await pickBackup();if(next==null)return false;await finishOnboarding(next);return true;});
     final wide=getWidthNavigationSidebar(ctx)>0;
     final content=FadeIndexedStack(index:tab,duration:kIsWeb?const Duration(milliseconds:300):Duration.zero,
-     children:[home(ctx),history(ctx),statistics(ctx)]);
+     children:[home(ctx),history(ctx),statistics(ctx),more(ctx)]);
     return PopScope(canPop:tab==0,onPopInvokedWithResult:(didPop,_) {
      if(!didPop&&tab!=0)setState(()=>tab=0);
     },child:Scaffold(
@@ -105,7 +106,7 @@ class _KomunalkaState extends State<Komunalka>{
  List<Widget> pageActions(BuildContext ctx)=>[IconButton(onPressed:()=>menu(ctx),icon:const Icon(Symbols.more_vert_rounded),tooltip:'Меню')];
  Widget home(BuildContext ctx){
   final meters=calc.lines.where((x)=>x.kind=='meter').toList(),ready=meters.where((x)=>x.usage!=null).length;
-  return CashewPage(key:pageKeys[0],title:'Квартплата',homeHeader:true,actions:pageActions(ctx),children:[
+  return CashewPage(key:pageKeys[0],title:'Главная',homeHeader:true,actions:pageActions(ctx),children:[
    AmountBox(calculation:calc,details:detailsPage(),onCalendar:()=>monthPicker(ctx),onPeriod:selectPeriod),
    if(!editable)Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:6),
     child:SettingsRow(title:'Исторический расчёт',subtitle:'Изменения требуют подтверждения',icon:Symbols.lock_rounded,
@@ -223,6 +224,43 @@ class _KomunalkaState extends State<Komunalka>{
  Future<void> finishOnboarding(Ledger next)async{
   if(widget.prefs!=null&&!(await widget.prefs!.setString(storageKey,next.encode())))throw StateError('Не удалось сохранить данные');
   if(mounted)setState((){ledger=next;period=duePeriod();calc=ledger.open(period);onboarding=false;tab=0;unlocked=false;});
+ }
+ Widget more(BuildContext ctx)=>CashewPage(key:pageKeys[3],title:'Ещё',children:[
+  const SettingsHeader(title:'Управление'),
+  SettingsRow(title:'Услуги',subtitle:'Состав начислений',icon:Symbols.category_rounded,onTap:()=>services(ctx)),
+  SettingsRow(title:'Тарифы',subtitle:'Действующие и прежние ставки',icon:Symbols.receipt_long_rounded,onTap:()=>catalogHistory(ctx,false)),
+  SettingsRow(title:'Показания',subtitle:'История по каждому счётчику',icon:Symbols.speed_rounded,onTap:()=>catalogHistory(ctx,true)),
+  const SettingsHeader(title:'Приложение'),
+  SettingsRow(title:'Расчётный цикл',subtitle:ledger.cycleDay.toString()+' число каждого месяца',icon:Symbols.calendar_month_rounded,onTap:()=>cycle(ctx)),
+  SettingsRow(title:'Настройки',icon:Symbols.settings_rounded,onTap:()=>menu(ctx)),
+  SettingsRow(title:'Резервные копии',subtitle:'Экспорт и восстановление',icon:Symbols.backup_rounded,onTap:()=>backup(ctx)),
+ ]);
+ Future<void> catalogHistory(BuildContext ctx,bool meters)async{
+  await Navigator.of(ctx).push(MaterialPageRoute(builder:(route)=>Scaffold(body:CashewPage(
+   title:meters?'Показания':'Тарифы',backButton:true,children:[
+    for(final svc in ledger.services.where((s)=>meters?s.kind=='meter':s.kind!='manual'))
+     SettingsRow(title:svc.name,icon:serviceIcon(svc.icon),subtitle:meters?svc.unit:svc.rateAt(duePeriod()).isEmpty?'Тариф не задан':svc.rateAt(duePeriod())+' ₽',onTap:()=>serviceHistory(route,svc,meters)),
+   ],
+  ))));
+ }
+ Future<void> serviceHistory(BuildContext ctx,Service svc,bool meters)async{
+  final periods=ledger.periods.values.toList()..sort((a,b)=>b.period.compareTo(a.period));
+  final entries=<Widget>[];
+  if(meters){
+   for(final c in periods){
+    for(final l in c.lines.where((l)=>l.id==svc.id&&l.kind=='meter'&&l.usage!=null)){
+     entries.add(SettingsRow(title:monthName(c.period),icon:serviceIcon(svc.icon),subtitle:l.previous+' → '+l.current+' '+l.unit,value:quantity(l.usage)));
+    }
+   }
+  }else{
+   for(final p in (svc.rates.keys.toList()..sort()).reversed){
+    entries.add(SettingsRow(title:monthName(p),icon:Symbols.calendar_month_rounded,value:svc.rates[p]!+' ₽'));
+   }
+  }
+  await Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>Scaffold(body:CashewPage(title:svc.name,backButton:true,children:[
+   if(entries.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Caption('Нет сохранённых данных')),
+   ...entries,
+  ]))));
  }
  Future<void> menu(BuildContext ctx)async{
   await Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>SettingsPage(ledger:ledger,

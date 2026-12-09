@@ -11,8 +11,8 @@ class UtilitySidebar extends StatelessWidget {
  const UtilitySidebar({super.key,required this.index,required this.onSelect});
  final int index;
  final ValueChanged<int> onSelect;
- static const labels=['Расчёт','История','Статистика'];
- static const icons=[Symbols.calculate_rounded,Symbols.history_rounded,Symbols.bar_chart_rounded];
+ static const labels=['Главная','История','Аналитика','Ещё'];
+ static const icons=[Symbols.home_rounded,Symbols.receipt_long_rounded,Symbols.bar_chart_rounded,Symbols.more_horiz_rounded];
  @override Widget build(BuildContext context){
   final scheme=Theme.of(context).colorScheme;
   final bg=Theme.of(context).brightness==Brightness.light

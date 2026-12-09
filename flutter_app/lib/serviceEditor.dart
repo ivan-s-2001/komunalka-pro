@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' hide TextInput;
 import 'package:material_symbols_icons/symbols.dart';
 import 'cashew/pageFramework.dart';
+import 'serviceAppearance.dart';
 import 'cashew/categoryIcon.dart';
 import 'cashew/textInput.dart';
 import 'cashew/textWidgets.dart';
@@ -24,13 +25,13 @@ const serviceTemplates=<List<String>>[
   ['Общедомовое ГВС','manual','м³','shower'],['Общедомовое водоотведение','manual','м³','waves'],
   ['Баллонный газ','quantity','кг','gas'],['Твёрдое топливо','quantity','кг','heat'],
   ['Интернет','fixed','мес.','wifi'],['Телевидение','fixed','мес.','tv'],['Телефон','fixed','мес.','phone'],
-  ['Домофон','fixed','мес.','door'],['Охрана','fixed','мес.','security'],['Консьерж','fixed','мес.','person'],
-  ['Парковка','fixed','мес.','car'],['Гараж / кладовая','fixed','мес.','garage'],
-  ['Уборка подъезда','fixed','мес.','cleaning'],['Страхование','fixed','мес.','security'],
+  ['Домофон','fixed','мес.','intercom'],['Охрана','fixed','мес.','security'],['Консьерж','fixed','мес.','person'],
+  ['Парковка','fixed','мес.','parking'],['Гараж / кладовая','fixed','мес.','garage'],
+  ['Уборка подъезда','fixed','мес.','cleaning'],['Лифт','fixed','мес.','lift'],['Страхование','fixed','мес.','security'],
   ['Своя услуга','manual','шт.','category']];
 
 const kinds={'fixed':'Фиксированная сумма','meter':'По счётчику','quantity':'Количество × тариф','manual':'Вручную из квитанции'};
-const iconLabels={'key':'Аренда','electric_bolt':'Электричество','shower':'Горячая вода','water_drop':'Холодная вода','waves':'Водоотведение','gas':'Газ','heat':'Отопление','trash':'Отходы','apartment':'Дом','repair':'Ремонт','wifi':'Интернет','tv':'Телевидение','phone':'Телефон','door':'Домофон','security':'Охрана','car':'Автомобиль','garage':'Гараж','cleaning':'Уборка','person':'Человек','category':'Категория','receipt':'Квитанция'};
+const iconLabels={'key':'Аренда','electric_bolt':'Электричество','shower':'Горячая вода','water_drop':'Холодная вода','waves':'Водоотведение','gas':'Газ','heat':'Отопление','trash':'Отходы','apartment':'Дом','repair':'Ремонт','wifi':'Интернет','tv':'Телевидение','phone':'Телефон','door':'Домофон','security':'Охрана','car':'Автомобиль','garage':'Гараж','cleaning':'Уборка','person':'Человек','category':'Категория','receipt':'Квитанция','intercom':'Домофон','parking':'Парковка','lift':'Лифт'};
 const palette=[0xff7086ae,0xffe6ac37,0xffdc756b,0xff609add,0xff58a4c2,0xff59a849,0xff8e75ba,0xffbe7093,0xffad6a39,0xff75858a,0xff1b447a,0xff496a4c];
 
 Future<bool?> ask(BuildContext ctx,String title,String description,String yes)=>openPopup<bool>(ctx,
@@ -197,18 +198,9 @@ class _ServiceEditorState extends State<ServiceEditor>{
   if(yes==true&&mounted)finish(null);
  }
  Future<void> pickIcon()async{
-  final v=await cashewSheet<String>(context,'Выбрать иконку',(ctx)=>Wrap(spacing:8,runSpacing:10,children:[
-   for(final e in serviceIcons.entries)CategoryIcon(icon:e.value,color:Color(color),size:30,label:true,
-    name:iconLabels[e.key]??e.key,outline:e.key==icon,onTap:()=>Navigator.pop(ctx,e.key))
-  ]));
+  FocusManager.instance.primaryFocus?.unfocus();
+  final v=await cashewSheet<String>(context,'Выбрать иконку',(_)=>ServiceIconPicker(initial:icon,labels:iconLabels));
   if(v!=null&&mounted)setState(()=>icon=v);
- }
- Future<void> pickColor()async{
-  final v=await cashewSheet<int>(context,'Выбрать цвет',(ctx)=>Wrap(spacing:10,runSpacing:10,children:[
-   for(final c in palette)Tappable(borderRadius:30,color:Color(c),onTap:()=>Navigator.pop(ctx,c),
-    child:SizedBox(width:48,height:48,child:c==color?const Icon(Symbols.check_rounded,color:Colors.white):null))
-  ]));
-  if(v!=null&&mounted)setState(()=>color=v);
  }
  void save(){
   if(name.trim().isEmpty){nameFocus.requestFocus();return;}
@@ -227,13 +219,12 @@ class _ServiceEditorState extends State<ServiceEditor>{
     children:[
      Row(children:[
       Padding(padding:const EdgeInsetsDirectional.only(start:13,end:18),child:SizedBox(height:126,child:Center(
-       child:AnimatedSwitcher(duration:const Duration(milliseconds:300),child:CategoryIcon(key:ValueKey('$icon-$color'),
-        icon:serviceIcon(icon),color:Color(color),size:50,sizePadding:30,onTap:pickIcon))))),
+       child:AnimatedSwitcher(duration:const Duration(milliseconds:300),child:Tooltip(key:ValueKey('$icon-$color'),message:'Выбрать иконку',child:CategoryIcon(
+        icon:serviceIcon(icon),color:Color(color),size:50,sizePadding:30,onTap:pickIcon)))))),
       Expanded(child:Padding(padding:const EdgeInsetsDirectional.only(end:20),child:TextInput(labelText:'Название',
-       initialValue:name,focusNode:nameFocus,padding:EdgeInsetsDirectional.zero,onChanged:(v)=>setState(()=>name=v)))),
+       initialValue:name,focusNode:nameFocus,padding:EdgeInsetsDirectional.zero,bubbly:false,fontSize:27,fontWeight:FontWeight.bold,onChanged:(v)=>setState(()=>name=v)))),
      ]),
-     SettingsRow(title:'Иконка',icon:serviceIcon(icon),onTap:pickIcon),
-     SettingsRow(title:'Цвет',icon:Symbols.palette_rounded,onTap:pickColor),
+     ServiceColorStrip(color:color,themeColor:widget.ledger.accent,icon:icon,onChanged:(v)=>setState(()=>color=v)),
      const SectionTitle('Способ расчёта'),
      Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:DropdownButtonFormField<String>(value:kind,
       isExpanded:true,items:[for(final e in kinds.entries)DropdownMenuItem(value:e.key,child:Text(e.value))],

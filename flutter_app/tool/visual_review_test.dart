@@ -83,7 +83,8 @@ void main(){
     await t.pumpWidget(wrap(Komunalka(ledger:fixture(theme))));
     await snap(t,tag+'-01-home');
     await tab(t,'История');await snap(t,tag+'-02-history');
-    await tab(t,'Статистика');await snap(t,tag+'-03-statistics');
+    await tab(t,'Аналитика');await snap(t,tag+'-03-statistics');
+    await tab(t,'Ещё');await snap(t,tag+'-03-more');
    });
    testWidgets(tag+' settings and meter sheet',(t)async{
     setup(t,profile.value);
@@ -109,6 +110,8 @@ void main(){
     await t.pumpWidget(const SizedBox.shrink());await t.pumpAndSettle();
     await t.pumpWidget(editorHost(ServiceEditor(ledger:l,original:l.services[1]),theme));
     await snap(t,tag+'-08-service-editor');
+    await t.tap(find.byTooltip('Выбрать иконку'));await snap(t,tag+'-08-icon-picker');
+    await t.tap(find.byTooltip('Закрыть'));await t.pumpAndSettle();
     await t.pumpWidget(const SizedBox.shrink());await t.pumpAndSettle();
     await t.pumpWidget(editorHost(AdjustmentEditor(period:duePeriod(),original:Adjustment('Согласованный вычет',-50000)),theme));
     await snap(t,tag+'-09-adjustment');

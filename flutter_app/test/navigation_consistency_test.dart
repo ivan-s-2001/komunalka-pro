@@ -25,7 +25,7 @@ void main(){
   final scroll=tester.widget<CustomScrollView>(find.byType(CustomScrollView).first).controller!;
   await tester.drag(find.byType(CustomScrollView).first,const Offset(0,-260));await tester.pumpAndSettle();
   expect(scroll.offset,greaterThan(0));
-  await tester.tap(find.widgetWithText(NavigationDestination,'Расчёт'));await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(NavigationDestination,'Главная'));await tester.pumpAndSettle();
   expect(scroll.offset,closeTo(0,1));
   expect(tester.takeException(),isNull);
  });

@@ -36,6 +36,7 @@ const serviceIcons=<String,IconData>{
  'car':Symbols.directions_car_rounded,'garage':Symbols.garage_rounded,
  'cleaning':Symbols.cleaning_services_rounded,'person':Symbols.person_rounded,
  'category':Symbols.category_rounded,'receipt':Symbols.receipt_long_rounded,
+ 'intercom':Symbols.doorbell_rounded,'parking':Symbols.local_parking_rounded,'lift':Symbols.elevator_rounded,
 };
 IconData serviceIcon(String key)=>serviceIcons[key]??Symbols.category_rounded;
 
@@ -175,9 +176,10 @@ class CashewNav extends StatelessWidget{
  final int index;final ValueChanged<int> onSelect;
  @override Widget build(BuildContext context)=>Container(decoration:BoxDecoration(boxShadow:[BoxShadow(color:Colors.black.withOpacity(.08),blurRadius:6,offset:const Offset(0,-1))]),child:NavigationBar(animationDuration:const Duration(milliseconds:1000),
   selectedIndex:index,onDestinationSelected:onSelect,destinations:const [
-   NavigationDestination(icon:Icon(Symbols.calculate_rounded,size:25),label:'Расчёт',tooltip:''),
-   NavigationDestination(icon:Icon(Symbols.history_rounded,size:25),label:'История',tooltip:''),
-   NavigationDestination(icon:Icon(Symbols.bar_chart_rounded,size:25),label:'Статистика',tooltip:'')]));
+   NavigationDestination(icon:Icon(Symbols.home_rounded,size:25),label:'Главная',tooltip:''),
+   NavigationDestination(icon:Icon(Symbols.receipt_long_rounded,size:25),label:'История',tooltip:''),
+   NavigationDestination(icon:Icon(Symbols.bar_chart_rounded,size:25),label:'Аналитика',tooltip:''),
+   NavigationDestination(icon:Icon(Symbols.more_horiz_rounded,size:25),label:'Ещё',tooltip:'')]));
 }
 Future<T?> cashewSheet<T>(BuildContext context,String title,Widget Function(BuildContext) body,{String? subtitle}) async {
  return await openBottomSheet(context, Builder(builder:(sheetContext)=>PopupFramework(
