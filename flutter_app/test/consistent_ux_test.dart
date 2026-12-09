@@ -37,7 +37,7 @@ void main(){
   final meter=c.lines.firstWhere((x)=>x.kind=='meter');
   meter.previous='10';
   await t.pumpWidget(Komunalka(ledger:l));await t.pumpAndSettle();
-  await t.ensureVisible(find.text('Внести показания'));await t.tap(find.text('Внести показания'));await t.pumpAndSettle();
+  await t.ensureVisible(find.byTooltip('Внести показания'));await t.tap(find.byTooltip('Внести показания'));await t.pumpAndSettle();
   await t.enterText(find.byType(TextFormField).first,'12');await t.pumpAndSettle();
   expect(meter.current,isEmpty);
   await t.tap(find.byTooltip('Закрыть'));await t.pumpAndSettle();
@@ -48,7 +48,7 @@ void main(){
   t.view.physicalSize=const Size(390,844);t.view.devicePixelRatio=1;
   addTearDown(t.view.resetPhysicalSize);addTearDown(t.view.resetDevicePixelRatio);
   await t.pumpWidget(Komunalka(ledger:Ledger.empty()));await t.pumpAndSettle();
-  await t.ensureVisible(find.text('Внести показания'));await t.tap(find.text('Внести показания'));await t.pumpAndSettle();
+  await t.ensureVisible(find.byTooltip('Внести показания'));await t.tap(find.byTooltip('Внести показания'));await t.pumpAndSettle();
   final field=find.byType(TextFormField).first;
   await t.enterText(field,'1');await t.pumpAndSettle();
   expect(t.widget<EditableText>(find.descendant(of:field,matching:find.byType(EditableText))).controller.text,'1');

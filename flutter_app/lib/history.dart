@@ -138,9 +138,9 @@ class HistoryEntry extends StatelessWidget{
   final title=showYear?monthName(c.period):monthNames[int.parse(c.period.substring(5))-1];
   return LedgerRow(leading:Container(width:40,height:40,decoration:BoxDecoration(
    color:Theme.of(context).colorScheme.secondaryContainer.withOpacity(.65),borderRadius:BorderRadius.circular(12)),
-   child:Icon(c.paid?Symbols.check_circle_rounded:c.complete?Symbols.calendar_month_rounded:Symbols.edit_note_rounded,size:22,color:Theme.of(context).colorScheme.onSecondaryContainer)),
+   child:Icon(c.complete?Symbols.calendar_month_rounded:Symbols.edit_note_rounded,size:22,color:Theme.of(context).colorScheme.onSecondaryContainer)),
    title:title,subtitle:dateLabel(c.start)+' — '+dateLabel(c.end),
-   trailingSubtitle:c.paid?'Оплачено':c.paymentChanged?'Сумма изменилась':c.complete?'Не оплачено':'Черновик',
+   trailingSubtitle:c.complete?'':'Черновик',
    value:historyMoney(c.total),onTap:onTap,onLongPress:onLongPress);
  }
 }

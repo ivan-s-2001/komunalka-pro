@@ -66,7 +66,7 @@ class CashewLineGraphState extends State<CashewLineGraph> with WidgetsBindingObs
       child: GestureDetector(
         child: LineChart(
           data,
-          duration: const Duration(milliseconds: 2000),
+          duration: const Duration(milliseconds: 250),
           curve: Curves.fastLinearToSlowEaseIn,
           chartRendererKey: ValueKey(1),
         ),

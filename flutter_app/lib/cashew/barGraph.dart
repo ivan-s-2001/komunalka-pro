@@ -61,7 +61,7 @@ class BarGraphState extends State<BarGraph> {
         height: 190,
         child: BarChart(
           swapAnimationCurve: Curves.easeInOutCubicEmphasized,
-          swapAnimationDuration: Duration(milliseconds: 1700),
+          swapAnimationDuration: Duration(milliseconds: 250),
           BarChartData(
             maxY: widget.maxY,
             minY: 0,

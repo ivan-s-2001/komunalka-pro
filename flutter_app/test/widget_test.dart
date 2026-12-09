@@ -10,9 +10,10 @@ void main(){
   await tester.pumpWidget(Komunalka(ledger:Ledger.empty()));
   await tester.pumpAndSettle();
   expect(find.text('Показания счётчиков'),findsNothing);
-  expect(find.text('Начисления'),findsNothing);
+  expect(find.text('Расчёт'),findsOneWidget);
+  expect(find.text('Оплата'),findsNothing);
   expect(find.byType(SliverAppBar),findsOneWidget);
-  await tester.ensureVisible(find.text('Внести показания'));await tester.tap(find.text('Внести показания'));await tester.pumpAndSettle();
+  await tester.ensureVisible(find.byTooltip('Внести показания'));await tester.tap(find.byTooltip('Внести показания'));await tester.pumpAndSettle();
   expect(find.byType(TextFormField),findsWidgets);
   await tester.tap(find.byTooltip('Закрыть'));await tester.pumpAndSettle();
   await tester.tap(find.widgetWithText(NavigationDestination,'История'));await tester.pumpAndSettle();
