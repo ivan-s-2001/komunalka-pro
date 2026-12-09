@@ -19,6 +19,7 @@ import 'ui.dart';
 import 'adjustmentEditor.dart';
 import 'serviceEditor.dart';
 import 'statistics.dart';
+import 'history.dart';
 
 const storageKey='komunalka_flutter_ledger_v3';
 Future<void> main() async {
@@ -211,20 +212,7 @@ class _KomunalkaState extends State<Komunalka>{
    TextButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:text));message('Расчёт скопирован');},
     icon:const Icon(Symbols.content_copy_rounded),label:const Text('Копировать текст'))]));
  }
- Widget history(BuildContext ctx){
-  final list=ledger.periods.values.where((c)=>c.hasInput).toList()..sort((a,b)=>b.period.compareTo(a.period));
-  if(list.isEmpty)return CashewPage(title:'История',actions:pageActions(ctx),children:[Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
-   const Icon(Symbols.history_rounded,size:52),const SizedBox(height:14),const TextFont(text:'Пока нет расчётов',fontSize:23),
-   const Caption('Внесите первый месяц или восстановите резервную копию.'),const SizedBox(height:16),
-   Primary('Открыть расчёт',()=>selectPeriod(duePeriod()))]))]);
-  return CashewPage(title:'История',actions:pageActions(ctx),children:[
-   Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:Primary('Выбрать месяц',()=>monthPicker(ctx),icon:Symbols.calendar_month_rounded)),
-   for(var i=0;i<list.length;i++)...[
-    if(i==0||list[i].period.substring(0,4)!=list[i-1].period.substring(0,4))SectionTitle(list[i].period.substring(0,4)),
-    SettingsRow(title:monthName(list[i].period),subtitle:list[i].complete?dateLabel(list[i].start)+' — '+dateLabel(list[i].end):'Черновик',
-     icon:Symbols.calendar_month_rounded,value:money(list[i].total),onTap:()=>selectPeriod(list[i].period))]
-  ]);
- }
+ Widget history(BuildContext ctx)=>HistoryPage(ledger:ledger,selectedPeriod:period,onOpen:selectPeriod,actions:pageActions(ctx));
  Widget statistics(BuildContext ctx)=>StatisticsPage(ledger:ledger,actions:pageActions(ctx),onPeriod:selectPeriod);
  Future<void> menu(BuildContext ctx)async{
   await cashewSheet(ctx,'Меню',(s)=>Column(children:[

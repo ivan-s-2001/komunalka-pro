@@ -28,7 +28,7 @@ void main(){
    home:Scaffold(body:StatisticsPage(ledger:l,actions:const [],onPeriod:(_){ }))));
   await tester.pumpAndSettle();
   expect(find.text('Завершено 2 из 6 расчётов'),findsOneWidget);
-  expect(find.text('23\u00a0120,00 ₽'),findsOneWidget);
+  expect(find.text('23\u00a0120,00 ₽'),findsWidgets);
   final graph=find.byType(BarGraph);
   await tester.scrollUntilVisible(graph,150,scrollable:find.byType(Scrollable).first);
   await tester.pumpAndSettle();

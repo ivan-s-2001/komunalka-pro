@@ -193,8 +193,8 @@ BarChartGroupData makeGroupData(int x, double y1, double y2, color) {
         toY: y1,
         gradient: LinearGradient(
           colors: [color.withAlpha(color.alpha==0?0:120), color],
-          begin: AlignmentDirectional.bottomCenter,
-          end: AlignmentDirectional.topCenter,
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
         ),
         width: 13,
         borderRadius: BorderRadius.only(

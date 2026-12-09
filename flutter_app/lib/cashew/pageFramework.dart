@@ -9,11 +9,11 @@ import 'pageHeader.dart';
 
 class CashewPage extends StatefulWidget {
  const CashewPage({super.key,required this.title,this.children=const [],this.slivers=const [],this.actions=const [],
-  this.subtitle,this.backButton=false,this.onBack,this.footer,this.padding=EdgeInsets.zero,
+  this.nestedBody,this.subtitle,this.backButton=false,this.onBack,this.footer,this.padding=EdgeInsets.zero,
   this.largeHeader=true,this.scrollToTop=true,this.allowDismiss=false,this.onDismiss});
  final String title;
  final List<Widget> children,actions,slivers;
- final Widget? subtitle,footer;
+ final Widget? subtitle,footer,nestedBody;
  final bool backButton,largeHeader,scrollToTop,allowDismiss;
  final EdgeInsetsGeometry padding;
  final VoidCallback? onBack,onDismiss;
@@ -54,12 +54,13 @@ class _CashewPageState extends State<CashewPage> with TickerProviderStateMixin {
  void up(PointerUpEvent e){if(e.pointer!=pointer)return;final close=x>=90||y>=125;reset();if(close){if(widget.onDismiss!=null){widget.onDismiss!();}else{back();}}}
  @override void dispose(){scroll.dispose();opacity.dispose();shift.dispose();drag.dispose();top.dispose();super.dispose();}
  @override Widget build(BuildContext context){
-  final view=CustomScrollView(controller:scroll,slivers:[
-   PageFrameworkSliverAppBar(title:widget.title,backButton:widget.backButton,onBackButton:back,
+  final header=PageFrameworkSliverAppBar(title:widget.title,backButton:widget.backButton,onBackButton:back,
     animationControllerOpacity:opacity,animationControllerShift:shift,
     expandedHeight:widget.largeHeader?null:56,actions:widget.actions,subtitle:widget.subtitle,
     subtitleSize:widget.subtitle==null?null:18,
-    centeredTitleSmall:widget.largeHeader?null:false),
+    centeredTitleSmall:widget.largeHeader?null:false);
+  final view=widget.nestedBody!=null?NestedScrollView(controller:scroll,headerSliverBuilder:(_,__)=>[header],body:widget.nestedBody!):CustomScrollView(controller:scroll,slivers:[
+   header,
    SliverPadding(padding:widget.padding,sliver:SliverList(delegate:SliverChildListDelegate(widget.children))),
    ...widget.slivers,
    const SliverToBoxAdapter(child:SizedBox(height:24)),
