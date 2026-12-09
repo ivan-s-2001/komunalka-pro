@@ -34,7 +34,7 @@ Color dynamicPastel(BuildContext context, Color color,
 Color getColor(BuildContext context, String name) {
   final theme = Theme.of(context);
   final light = theme.brightness == Brightness.light;
-  final seed = theme.colorScheme.primary;
+  final seed = Color(appStateSettings['accentColor'] as int? ?? 0xff1b447a);
   switch (name) {
     case 'black': return light ? Colors.black : Colors.white;
     case 'white': return light ? Colors.white : Colors.black;

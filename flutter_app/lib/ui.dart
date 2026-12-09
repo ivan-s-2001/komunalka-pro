@@ -25,7 +25,7 @@ const serviceIcons=<String,IconData>{
  'heat':Symbols.device_thermostat_rounded,'trash':Symbols.delete_rounded,
  'apartment':Symbols.apartment_rounded,'repair':Symbols.construction_rounded,
  'wifi':Symbols.wifi_rounded,'tv':Symbols.tv_rounded,'phone':Symbols.call_rounded,
- 'door':Symbols.door_front_rounded,'security':Symbols.shield_rounded,
+ 'door':Symbols.door_front_door_rounded,'security':Symbols.shield_rounded,
  'car':Symbols.directions_car_rounded,'garage':Symbols.garage_rounded,
  'cleaning':Symbols.cleaning_services_rounded,'person':Symbols.person_rounded,
  'category':Symbols.category_rounded,'receipt':Symbols.receipt_long_rounded,
@@ -42,7 +42,7 @@ ThemeData cashewTheme(Color accent,Brightness b){
    typography:Typography.material2014(),fontFamily:'Roboto',fontFamilyFallback:const ['Inter'],
    applyElevationOverlayColor:false,
    appBarTheme:AppBarTheme(backgroundColor:bg,surfaceTintColor:Colors.transparent,elevation:0,scrolledUnderElevation:0),
-   splashColor:darkenPastel(lightenPastel(accent,amount:light?.8:.86),amount:light?.2:.1).withOpacity(light?.5:.2),
+   splashColor:darkenPastel(lightenPastel(accent,amount:light ? .8 : .86),amount:light ? .2 : .1).withOpacity(light ? .5 : .2),
    navigationBarTheme:NavigationBarThemeData(backgroundColor:nav,surfaceTintColor:Colors.transparent,
      indicatorColor:light?lightenPastel(scheme.primary,amount:.6):darkenPastel(scheme.primary,amount:.6),
      labelTextStyle:WidgetStateProperty.resolveWith((states)=>TextStyle(fontSize:13,
@@ -105,9 +105,10 @@ class SettingsRow extends StatelessWidget{
 class MonthStrip extends StatelessWidget{
  const MonthStrip({super.key,required this.period,required this.onSelect,required this.onCalendar});
  final String period;final ValueChanged<String> onSelect;final VoidCallback onCalendar;
+ bool canShift(int delta){try{return shiftPeriod(period,delta)!='9999-12';}catch(_){return false;}}
  @override Widget build(BuildContext context)=>Column(children:[
    SizedBox(height:50,child:Row(children:[for(var offset=-2;offset<=2;offset++)
-    Expanded(child:Tappable(color:Colors.transparent,borderRadius:10,onTap:()=>onSelect(shiftPeriod(period,offset)),
+    if(canShift(offset)) Expanded(child:Tappable(color:Colors.transparent,borderRadius:10,onTap:()=>onSelect(shiftPeriod(period,offset)),
      child:Column(mainAxisAlignment:MainAxisAlignment.end,children:[
        TextFont(text:shortMonths[int.parse(shiftPeriod(period,offset).substring(5))-1],fontSize:14,
         fontWeight:offset==0?FontWeight.bold:FontWeight.normal,textColor:offset==0?null:getColor(context,'textLight')),

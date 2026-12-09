@@ -86,8 +86,8 @@ class _KomunalkaState extends State<Komunalka>{
     icon:Symbols.receipt_long_rounded,value:money(calc.adjustments[i].kopecks),onTap:editable?()=>adjust(ctx,index:i):null),
    if(calc.unusedCredit>0)Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:Caption('Неиспользованный зачёт: '+money(calc.unusedCredit))),
    if(calc.note.isNotEmpty)Padding(padding:const EdgeInsets.all(18),child:Caption(calc.note)),
-   if(calc.lines.any((c)=>c.kind!='manual'&&c.rate.isEmpty)&&editable)
-    Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:8),child:Primary('Настроить тарифы',()=>services(ctx))),
+   AnimatedExpanded(expand:calc.lines.any((c)=>c.kind!='manual'&&c.rate.isEmpty)&&editable,
+    child:Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:8),child:Primary('Настроить тарифы',()=>services(ctx)))),
    Padding(padding:const EdgeInsetsDirectional.fromSTEB(18,12,18,4),child:Primary('Поделиться расчётом',()=>report(ctx),icon:Symbols.share_rounded,disabled:!calc.complete)),
   ]);
  }
@@ -96,7 +96,7 @@ class _KomunalkaState extends State<Komunalka>{
   if(c.kind=='manual')return c.current.isEmpty?'Внести сумму из квитанции':'Сумма из квитанции';
   return c.usage==null?rateLabel(c):quantity(c.usage)+' '+c.unit+' × '+c.rate.replaceAll('.',',')+' ₽';
  }
- Widget detailsPage()=>Scaffold(appBar:AppBar(leading:BackButton(),title:TextFont(text:monthName(period),fontSize:23)),
+ Widget detailsPage()=>Scaffold(appBar:AppBar(leading:Builder(builder:(c)=>IconButton(onPressed:()=>Navigator.pop(c),icon:const Icon(Symbols.arrow_back_rounded),tooltip:'Назад')),title:TextFont(text:monthName(period),fontSize:23)),
   body:ListView(padding:const EdgeInsets.all(18),children:[
    TextFont(text:money(calc.total),fontSize:29,fontWeight:FontWeight.bold),Caption(dateLabel(calc.start)+' — '+dateLabel(calc.end)),
    const SizedBox(height:18),for(final c in calc.lines)ChargeRow(line:c,subtitle:description(c),value:money(c.amount)),
