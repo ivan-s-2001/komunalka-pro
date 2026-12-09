@@ -105,15 +105,13 @@ class _KomunalkaState extends State<Komunalka>{
  List<Widget> pageActions(BuildContext ctx)=>[IconButton(onPressed:()=>menu(ctx),icon:const Icon(Symbols.more_vert_rounded),tooltip:'Меню')];
  Widget home(BuildContext ctx){
   final meters=calc.lines.where((x)=>x.kind=='meter').toList(),ready=meters.where((x)=>x.usage!=null).length;
-  return CashewPage(key:pageKeys[0],title:'Квартплата',actions:pageActions(ctx),children:[
-   MonthStrip(period:period,onSelect:selectPeriod,onCalendar:()=>monthPicker(ctx)),
-   AmountBox(calculation:calc,details:detailsPage()),
+  return CashewPage(key:pageKeys[0],title:'Квартплата',homeHeader:true,actions:pageActions(ctx),children:[
+   AmountBox(calculation:calc,details:detailsPage(),onCalendar:()=>monthPicker(ctx),onPeriod:selectPeriod),
    if(!editable)Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:6),
     child:SettingsRow(title:'Исторический расчёт',subtitle:'Изменения требуют подтверждения',icon:Symbols.lock_rounded,
      onTap:()=>unlock(ctx))),
    if(meters.isNotEmpty)...[
     SectionTitle('Показания счётчиков',action:editable?()=>readings(ctx):null,icon:Symbols.edit_rounded,tooltip:'Ввести показания'),
-    Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Caption('Внесено '+ready.toString()+' из '+meters.length.toString())),
     for(final c in meters)ChargeRow(line:c,subtitle:(c.previous.isEmpty?'—':c.previous)+' → '+(c.current.isEmpty?'—':c.current)+' '+c.unit,
      value:quantity(c.usage),onTap:()=>lineSheet(ctx,c)),
     if(editable&&ready<meters.length)Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:8),child:Primary('Внести показания',()=>readings(ctx),icon:Symbols.edit_rounded)),

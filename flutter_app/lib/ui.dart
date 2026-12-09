@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:intl/intl.dart';
 import 'cashew/compat.dart';
+import 'cashew/animatedProgress.dart';
 import 'cashew/settingsContainers.dart';
 import 'cashew/categoryIcon.dart';
 import 'cashew/monthSelector.dart';
@@ -45,7 +46,7 @@ ThemeData cashewTheme(Color accent,Brightness b){
  final scheme=ColorScheme.fromSeed(seedColor:accent,brightness:b,background:bg);
  final nav=light?lightenPastel(scheme.secondaryContainer,amount:.4):darkenPastel(scheme.secondaryContainer,amount:.45);
  return ThemeData(useMaterial3:true,colorScheme:scheme,scaffoldBackgroundColor:bg,
-   typography:Typography.material2014(),fontFamily:'Roboto',fontFamilyFallback:const ['Inter'],
+   typography:Typography.material2014(),fontFamily:'Inter',fontFamilyFallback:const ['Roboto'],
    applyElevationOverlayColor:false,
    appBarTheme:AppBarTheme(backgroundColor:bg,surfaceTintColor:Colors.transparent,elevation:0,scrolledUnderElevation:0),
    splashColor:darkenPastel(lightenPastel(accent,amount:light ? .8 : .86),amount:light ? .2 : .1).withOpacity(light ? .5 : .2),
@@ -79,12 +80,13 @@ class ChargeRow extends StatelessWidget{
  @override Widget build(BuildContext context)=>Tappable(color:Colors.transparent,borderRadius:12,onTap:onTap,
   child:Padding(padding:const EdgeInsetsDirectional.fromSTEB(20,8,25,8),
    child:Row(children:[ServiceGlyph(icon:line.icon,color:line.color,size:28),const SizedBox(width:15),
-    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Expanded(child:LayoutBuilder(builder:(ctx,constraints)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[Expanded(child:TextFont(text:line.name,fontSize:17,maxLines:2)),
-       const SizedBox(width:10),Flexible(child:TextFont(text:value,fontSize:20,fontWeight:FontWeight.bold,
-        autoSizeText:true,minFontSize:12,maxFontSize:20,maxLines:1,textAlign:TextAlign.end))]),
+       const SizedBox(width:8),ConstrainedBox(constraints:BoxConstraints(maxWidth:constraints.maxWidth*.45),
+        child:TextFont(text:value,fontSize:20,fontWeight:FontWeight.bold,
+         autoSizeText:true,minFontSize:10,maxFontSize:20,maxLines:1,textAlign:TextAlign.end))]),
       Caption(subtitle,size:13),
-    ]))])));
+    ])))])));
 }
 class SectionTitle extends StatelessWidget{
  const SectionTitle(this.title,{super.key,this.action,this.icon=Symbols.edit_rounded,this.tooltip='Изменить'});
@@ -110,21 +112,63 @@ class MonthStrip extends StatelessWidget{
  final String period;final ValueChanged<String> onSelect;final VoidCallback onCalendar;
  @override Widget build(BuildContext context)=>MonthSelector(period:period,onSelect:onSelect,onCalendar:onCalendar);
 }
+// Monthly overview follows Cashew BudgetContainer, not TransactionsAmountBox:
+// clipped 20px surface, 15px inner rounding, 23/13 header padding,
+// 24px title, CountNumber 700ms and original AnimatedProgress.
+// No financial budget/limit or fictitious payment data is introduced.
 class AmountBox extends StatelessWidget{
- const AmountBox({super.key,required this.calculation,required this.details});
+ const AmountBox({super.key,required this.calculation,required this.details,
+  required this.onCalendar,required this.onPeriod});
  final Calculation calculation;final Widget details;
- @override Widget build(BuildContext context)=>Padding(padding:const EdgeInsets.symmetric(horizontal:13,vertical:4),
-  child:OpenContainerNavigation(openPage:details,borderRadius:15,closedColor:getColor(context,'lightDarkAccentHeavyLight'),
-   button:(open)=>Tappable(color:getColor(context,'lightDarkAccentHeavyLight'),borderRadius:15,onTap:open,
-    child:Padding(padding:const EdgeInsetsDirectional.symmetric(horizontal:15,vertical:17),
-     child:Column(children:[
-       TextFont(text:calculation.complete?'Итого за месяц':'Предварительный итог',fontSize:18,fontWeight:FontWeight.bold,textAlign:TextAlign.center),
-       const SizedBox(height:6),
-       if(calculation.total==null)const TextFont(text:'—',fontSize:21) else CountNumber(count:calculation.total!/100,decimals:2,
-        textBuilder:(n)=>TextFont(text:money((n*100).round()),fontSize:21,fontWeight:FontWeight.bold,
-          maxLines:1,autoSizeText:true,minFontSize:10,maxFontSize:21,textAlign:TextAlign.center)),
-       const SizedBox(height:6),Caption(dateLabel(calculation.start)+' — '+dateLabel(calculation.end)),
-     ])))));
+ final VoidCallback onCalendar;final ValueChanged<String> onPeriod;
+ void change(int offset){
+  try{final p=shiftPeriod(calculation.period,offset);if(p!='9999-12')onPeriod(p);}on FormatException{/* calendar boundary */}
+ }
+ @override Widget build(BuildContext context){
+  final accent=Theme.of(context).colorScheme.primary;
+  final base=getColor(context,'lightDarkAccentHeavyLight');
+  final meters=calculation.lines.where((l)=>l.kind=='meter').toList();
+  final ready=meters.where((l)=>l.usage!=null).length;
+  final progress=meters.isEmpty?0.0:ready/meters.length*100;
+  // Exact static branch of upstream AnimatedGooBackground. Native animated
+  // PlasmaRenderer is not included in this pass.
+  final header=dynamicPastel(context,accent.withOpacity(.8),amountLight:.6,amountDark:.3);
+  return Padding(padding:const EdgeInsetsDirectional.fromSTEB(13,0,13,13),
+   child:Container(decoration:BoxDecoration(boxShadow:boxShadowGeneral(context)),
+    child:OpenContainerNavigation(openPage:details,borderRadius:20,closedColor:base,
+     button:(open)=>Tappable(color:base,borderRadius:20,onTap:open,
+      child:ClipRRect(borderRadius:BorderRadius.circular(15),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+       ColoredBox(color:header,child:Padding(padding:const EdgeInsetsDirectional.fromSTEB(23,13,13,13),
+        child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          TextFont(text:calculation.complete?'Итого за месяц':'Предварительный итог',fontSize:24,fontWeight:FontWeight.bold,maxLines:2),
+          const SizedBox(height:4),
+          if(calculation.total==null)const TextFont(text:'—',fontSize:24) else CountNumber(count:calculation.total!/100,decimals:2,
+           duration:const Duration(milliseconds:700),initialCount:0,
+           textBuilder:(n)=>TextFont(text:money((n*100).round()),fontSize:25,fontWeight:FontWeight.bold,
+            maxLines:1,autoSizeText:true,minFontSize:12,maxFontSize:25)),
+         ])),
+         IconButton.filledTonal(tooltip:'Выбрать расчётный период',onPressed:onCalendar,icon:const Icon(Symbols.calendar_month_rounded,size:21)),
+        ]))),
+       Padding(padding:const EdgeInsetsDirectional.fromSTEB(8,8,8,4),child:Row(children:[
+        IconButton(tooltip:'Предыдущий месяц',onPressed:()=>change(-1),icon:const Icon(Symbols.chevron_left_rounded)),
+        Expanded(child:Tappable(borderRadius:10,color:Colors.transparent,onTap:onCalendar,child:Column(children:[
+         TextFont(text:monthName(calculation.period),fontSize:16,fontWeight:FontWeight.bold,textAlign:TextAlign.center,maxLines:1),
+         TextFont(text:dateLabel(calculation.start)+' — '+dateLabel(calculation.end),fontSize:11,maxLines:2,textAlign:TextAlign.center),
+        ]))),
+        IconButton(tooltip:'Следующий месяц',onPressed:()=>change(1),icon:const Icon(Symbols.chevron_right_rounded)),
+       ])),
+       if(meters.isNotEmpty)Padding(padding:const EdgeInsetsDirectional.fromSTEB(23,6,23,16),child:Column(children:[
+        ClipRRect(borderRadius:BorderRadius.circular(50),child:SizedBox(height:19.2,child:Stack(alignment:AlignmentDirectional.centerStart,children:[
+         Positioned.fill(child:ColoredBox(color:dynamicPastel(context,accent,amountLight:.9,amountDark:.8))),
+         AnimatedProgress(percent:progress,large:false,color:accent,getPercentText:null,otherPercent:100),
+         Center(child:TextFont(text:ready.toString()+' из '+meters.length.toString(),fontSize:13,fontWeight:FontWeight.bold,maxLines:1)),
+        ]))),
+        const SizedBox(height:6),
+        Caption(ready==meters.length?'Показания внесены':'Внесено показаний',size:12),
+       ])) else const SizedBox(height:10),
+      ])))))));
+ }
 }
 class CashewNav extends StatelessWidget{
  const CashewNav({super.key,required this.index,required this.onSelect});

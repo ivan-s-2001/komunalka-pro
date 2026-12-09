@@ -27,7 +27,7 @@ Future<void> loadFonts()async{
  final fonts=jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
  for(final family in fonts){
   final name=family['family'] as String;
-  if(!name.contains('Material'))continue;
+  if(!name.contains('Material')&&name!='Inter')continue;
   final loader=FontLoader(name);
   for(final entry in family['fonts'] as List){loader.addFont(rootBundle.load(entry['asset'] as String));}
   await loader.load();
@@ -71,7 +71,7 @@ Future<void> tab(WidgetTester t,String title)async{
 Widget editorHost(Widget screen,String theme)=>wrap(MaterialApp(
  locale:const Locale('ru'),supportedLocales:const [Locale('ru')],
  localizationsDelegates:GlobalMaterialLocalizations.delegates,
- theme:cashewTheme(const Color(0xff1b447a),theme=='dark'?Brightness.dark:Brightness.light),home:screen));
+ debugShowCheckedModeBanner:false,theme:cashewTheme(const Color(0xff1b447a),theme=='dark'?Brightness.dark:Brightness.light),home:screen));
 void main(){
  setUpAll(loadFonts);
  const profiles={'compact':Size(320,640),'phone':Size(390,844),'wide':Size(1200,850)};
@@ -95,7 +95,8 @@ void main(){
     }
     await t.ensureVisible(edit);await t.tap(edit);await snap(t,tag+'-04-readings');
     await t.tap(find.byTooltip('Закрыть'));await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Меню'));await snap(t,tag+'-05-settings');
+    if(find.byTooltip('Меню').evaluate().isEmpty){await t.scrollUntilVisible(find.byTooltip('Меню'),-150,scrollable:find.byType(Scrollable).first);}
+    await t.ensureVisible(find.byTooltip('Меню'));await t.tap(find.byTooltip('Меню'));await snap(t,tag+'-05-settings');
    });
    testWidgets(tag+' services, catalog, editor and adjustment',(t)async{
     setup(t,profile.value);

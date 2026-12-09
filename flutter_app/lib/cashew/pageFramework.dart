@@ -6,15 +6,16 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'compat.dart';
 import 'pageHeader.dart';
+import 'textWidgets.dart';
 
 class CashewPage extends StatefulWidget {
  const CashewPage({super.key,required this.title,this.children=const [],this.slivers=const [],this.actions=const [],
   this.nestedBody,this.subtitle,this.backButton=false,this.onBack,this.footer,this.padding=EdgeInsets.zero,
-  this.largeHeader=true,this.scrollToTop=true,this.allowDismiss=false,this.onDismiss});
+  this.largeHeader=true,this.homeHeader=false,this.scrollToTop=true,this.allowDismiss=false,this.onDismiss});
  final String title;
  final List<Widget> children,actions,slivers;
  final Widget? subtitle,footer,nestedBody;
- final bool backButton,largeHeader,scrollToTop,allowDismiss;
+ final bool backButton,largeHeader,homeHeader,scrollToTop,allowDismiss;
  final EdgeInsetsGeometry padding;
  final VoidCallback? onBack,onDismiss;
  @override CashewPageState createState()=>CashewPageState();
@@ -62,7 +63,12 @@ class CashewPageState extends State<CashewPage> with TickerProviderStateMixin {
  void up(PointerUpEvent e){if(e.pointer!=pointer)return;final close=x>=90||y>=125;reset();if(close){if(widget.onDismiss!=null){widget.onDismiss!();}else{back();}}}
  @override void dispose(){scroll.dispose();opacity.dispose();shift.dispose();drag.dispose();top.dispose();super.dispose();}
  @override Widget build(BuildContext context){
-  final header=PageFrameworkSliverAppBar(title:widget.title,backButton:widget.backButton,onBackButton:back,
+  final Widget header=widget.homeHeader?SliverToBoxAdapter(child:SafeArea(bottom:false,child:Padding(
+   padding:const EdgeInsetsDirectional.fromSTEB(18,13,5,12),child:Row(children:[
+    Expanded(child:TextFont(text:widget.title,fontSize:33,fontWeight:FontWeight.bold,
+     textColor:Theme.of(context).colorScheme.onPrimaryContainer,maxLines:1,autoSizeText:true,minFontSize:20,maxFontSize:33)),
+    ...widget.actions,
+   ])))):PageFrameworkSliverAppBar(title:widget.title,backButton:widget.backButton,onBackButton:back,
     animationControllerOpacity:opacity,animationControllerShift:shift,
     expandedHeight:widget.largeHeader?null:56,actions:widget.actions,subtitle:widget.subtitle,
     subtitleSize:widget.subtitle==null?null:18,

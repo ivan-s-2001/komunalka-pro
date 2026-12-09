@@ -11,7 +11,7 @@ final Map<String, dynamic> appStateSettings = {
   'increaseTextContrast': true,
   'appAnimations': AppAnimations.all.index,
   'locale': 'ru',
-  'font': 'Roboto',
+  'font': 'Inter',
   'forceSmallHeader': false,
   'outlinedIcons': false,
   'expandedNavigationSidebar': false,
