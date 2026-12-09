@@ -137,13 +137,14 @@ class _ServicesPageState extends State<ServicesPage>{
      TextInput(labelText:'Поиск услуг',icon:Symbols.search_rounded,onChanged:(v)=>setState(()=>search=v)),
      const SizedBox(height:8),
      if(active.isEmpty&&archived.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Caption('Услуги не найдены')),
-     if(canReorder)ReorderableListView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),buildDefaultDragHandles:false,
-      itemCount:active.length,onReorderStart:(_){HapticFeedback.heavyImpact();setState(()=>dragging=true);},
+    ],slivers:[
+     if(canReorder)SliverReorderableList(itemCount:active.length,
+      onReorderStart:(_){HapticFeedback.heavyImpact();setState(()=>dragging=true);},
       onReorderEnd:(_)=>setState(()=>dragging=false),onReorder:(a,b)=>reorder(active,a,b),
       itemBuilder:(ctx,i)=>KeyedSubtree(key:ValueKey(active[i].id),child:entry(active[i],dragIndex:i)))
-     else for(final s in active)entry(s),
-     if(archived.isNotEmpty)...[const SectionTitle('Архив'),for(final s in archived)entry(s,archived:true)],
-     const SizedBox(height:80),
+     else SliverList(delegate:SliverChildListDelegate([for(final s in active)entry(s)])),
+     if(archived.isNotEmpty)SliverList(delegate:SliverChildListDelegate([const SectionTitle('Архив'),for(final s in archived)entry(s,archived:true)])),
+     const SliverToBoxAdapter(child:SizedBox(height:80)),
     ]));
  }
 }
@@ -179,12 +180,12 @@ class _ServiceEditorState extends State<ServiceEditor>{
  late int color=original?.color??widget.ledger.accent;
  late String effective=widget.ledger.periods[duePeriod()]?.complete==true?shiftPeriod(duePeriod(),1):duePeriod();
  late String rate=original?.rateAt(effective)??'';
- late final String initialRate=rate;
+ late final String initialRate=original?.rateAt(effective)??'';
  final nameFocus=FocusNode();
  final rateFocus=FocusNode();
  bool closing=false,allowPop=false;
  String? error;
- bool get kindLocked=>original!=null&&widget.ledger.periods.values.any((c)=>c.lines.any((x)=>x.id==original!.id));
+ bool get kindLocked=>original!=null;
  bool get dirty=>name!=(original?.name??(template[0]=='Своя услуга'?'':template[0]))||kind!=(original?.kind??template[1])||
   unit!=(original?.unit??template[2])||icon!=(original?.icon??template[3])||color!=(original?.color??widget.ledger.accent)||rate!=initialRate;
  @override void dispose(){nameFocus.dispose();rateFocus.dispose();super.dispose();}
@@ -237,7 +238,7 @@ class _ServiceEditorState extends State<ServiceEditor>{
      Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:DropdownButtonFormField<String>(value:kind,
       isExpanded:true,items:[for(final e in kinds.entries)DropdownMenuItem(value:e.key,child:Text(e.value))],
       onChanged:kindLocked?null:(v)=>setState(()=>kind=v!))),
-     if(kindLocked)const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:8),child:Caption('Способ расчёта зафиксирован существующей историей. Для другого способа создайте новую услугу.')),
+     if(kindLocked)const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:8),child:Caption('Чтобы не нарушить совместимость показаний и тарифов, для другого способа расчёта создайте новую услугу.')),
      if(kind=='meter'||kind=='quantity')Padding(padding:const EdgeInsets.fromLTRB(18,12,18,0),child:TextInput(labelText:'Единица измерения',
       initialValue:unit,readOnly:kindLocked,padding:EdgeInsetsDirectional.zero,onChanged:(v)=>setState(()=>unit=v))),
      if(kind!='manual')...[

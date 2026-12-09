@@ -8,11 +8,11 @@ import 'compat.dart';
 import 'pageHeader.dart';
 
 class CashewPage extends StatefulWidget {
- const CashewPage({super.key,required this.title,required this.children,this.actions=const [],
+ const CashewPage({super.key,required this.title,this.children=const [],this.slivers=const [],this.actions=const [],
   this.subtitle,this.backButton=false,this.onBack,this.footer,this.padding=EdgeInsets.zero,
   this.largeHeader=true,this.scrollToTop=true,this.allowDismiss=false,this.onDismiss});
  final String title;
- final List<Widget> children,actions;
+ final List<Widget> children,actions,slivers;
  final Widget? subtitle,footer;
  final bool backButton,largeHeader,scrollToTop,allowDismiss;
  final EdgeInsetsGeometry padding;
@@ -38,7 +38,7 @@ class _CashewPageState extends State<CashewPage> with TickerProviderStateMixin {
  }
  void back(){if(widget.onBack!=null){widget.onBack!();}else{Navigator.maybePop(context);}}
  void down(PointerDownEvent e){
-  if(!widget.allowDismiss||!Navigator.canPop(context)||pointer!=null)return;
+  if(!widget.allowDismiss||(!Navigator.canPop(context)&&widget.onDismiss==null)||pointer!=null)return;
   pointer=e.pointer;x=0;y=0;committed=false;
   edge=Directionality.of(context)==TextDirection.rtl?e.position.dx>MediaQuery.sizeOf(context).width-30:e.position.dx<30;
   atTop=scroll.hasClients&&scroll.offset<=0;
@@ -61,6 +61,7 @@ class _CashewPageState extends State<CashewPage> with TickerProviderStateMixin {
     subtitleSize:widget.subtitle==null?null:18,
     centeredTitleSmall:widget.largeHeader?null:false),
    SliverPadding(padding:widget.padding,sliver:SliverList(delegate:SliverChildListDelegate(widget.children))),
+   ...widget.slivers,
    const SliverToBoxAdapter(child:SizedBox(height:24)),
   ]);
   return Listener(onPointerDown:down,onPointerMove:move,onPointerUp:up,
