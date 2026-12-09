@@ -32,3 +32,5 @@ Visual review correction: real 27019f2 screenshots showed that isolated primitiv
 V4 native migration: four navigation tabs, service and meter history, large icon/name preview, searchable Material Symbols picker with 70ms close and horizontal 55px palette. Custom colors use HSV sliders, not the original Cashew ring picker. Existing ledger schema/storage retained. Native reminders, forecast and full V4 home composition are not implemented by this commit alone.
 
 V4 home pass: compact month card with one amount, state-dependent actions, dedicated editable calculation screen, responsive home columns, persisted home-block visibility and real six-month overview. Core data and existing schema remain unchanged. The forecast/comparison and system reminders are still missing; custom color uses HSV sliders. CI must verify the latest source.
+
+History redesign: chronological year groups, one row per saved month, year/filter/search, dedicated read-only detail route with explicit edit and copy actions. Normal history browsing does not switch the main tab or create snapshots. Editing intentionally opens the main calculation workflow. No sample data.

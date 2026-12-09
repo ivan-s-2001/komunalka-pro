@@ -258,7 +258,7 @@ class _KomunalkaState extends State<Komunalka>{
    TextButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:text));message('Расчёт скопирован');},
     icon:const Icon(Symbols.content_copy_rounded),label:const Text('Копировать текст'))]));
  }
- Widget history(BuildContext ctx)=>HistoryPage(ledger:ledger,selectedPeriod:period,onOpen:selectPeriod,actions:pageActions(ctx),onMessage:message,pageKey:pageKeys[1]);
+ Widget history(BuildContext ctx)=>HistoryPage(ledger:ledger,selectedPeriod:period,onOpen:selectPeriod,actions:const [],onMessage:message,pageKey:pageKeys[1]);
  Widget statistics(BuildContext ctx)=>StatisticsPage(ledger:ledger,actions:pageActions(ctx),onPeriod:selectPeriod,pageKey:pageKeys[2]);
  Future<void> finishOnboarding(Ledger next)async{
   if(widget.prefs!=null&&!(await widget.prefs!.setString(storageKey,next.encode())))throw StateError('Не удалось сохранить данные');
