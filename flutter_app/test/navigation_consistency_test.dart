@@ -20,7 +20,10 @@ void main(){
  testWidgets('selecting the current tab returns to start',(tester)async{
   tester.view.physicalSize=const Size(390,844);tester.view.devicePixelRatio=1;
   addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(Komunalka(ledger:Ledger.empty()));
+  final ledger=Ledger.empty();
+  final calculation=ledger.open(duePeriod());
+  for(var i=0;i<10;i++){calculation.lines.add(Charge(id:'test'+i.toString(),name:'Услуга '+i.toString(),kind:'fixed',unit:'мес.',icon:'key',color:0xff7086ae,rate:'1'));}
+  await tester.pumpWidget(Komunalka(ledger:ledger));
   await tester.pumpAndSettle();
   final scroll=tester.widget<CustomScrollView>(find.byType(CustomScrollView).first).controller!;
   await tester.drag(find.byType(CustomScrollView).first,const Offset(0,-260));await tester.pumpAndSettle();

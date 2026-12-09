@@ -20,9 +20,6 @@ class _SettingsPageState extends State<SettingsPage>{
  Ledger get l=>widget.ledger;
  void change(){widget.onChange();if(mounted)setState((){});}
  @override Widget build(BuildContext context)=>Scaffold(body:CashewPage(title:'Настройки',backButton:true,allowDismiss:true,children:[
-  const SettingsHeader(title:'Расчёты'),
-  SettingsContainer(title:'Расчётный цикл',description:l.cycleDay.toString()+' число каждого месяца',icon:Symbols.calendar_month_rounded,onTap:()async{await widget.onCycle(context);if(mounted)setState((){});}),
-  SettingsContainer(title:'Услуги и тарифы',description:'Счётчики, начисления и история тарифов',icon:Symbols.category_rounded,onTap:()async{await widget.onServices(context);if(mounted)setState((){});}),
   const SettingsHeader(title:'Тема'),
   SettingsContainer(title:'Оформление',description:themeNames[l.theme],icon:Symbols.dark_mode_rounded,onTap:()async{
    await Navigator.of(context).push(MaterialPageRoute(builder:(_)=>AppearancePage(ledger:l,onChange:change)));
@@ -37,8 +34,6 @@ class _SettingsPageState extends State<SettingsPage>{
    onTap:(){l.compactHeaders=!l.compactHeaders;change();},afterWidget:Switch(value:l.compactHeaders,onChanged:(v){l.compactHeaders=v;change();})),
   SettingsContainer(title:'Вибрация при закрытии',description:'Тактильная обратная связь при жестах',icon:Symbols.vibration_rounded,
    onTap:(){l.closeHaptics=!l.closeHaptics;change();},afterWidget:Switch(value:l.closeHaptics,onChanged:(v){l.closeHaptics=v;change();})),
-  const SettingsHeader(title:'Данные'),
-  SettingsContainer(title:'Резервные копии',description:'Экспорт и восстановление JSON',icon:Symbols.backup_rounded,onTap:()=>widget.onBackup(context)),
   const SettingsHeader(title:'Приложение'),
   SettingsContainer(title:'О приложении',description:'Лицензии и версия',icon:Symbols.info_rounded,onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>Scaffold(
    body:CashewPage(title:'О приложении',backButton:true,allowDismiss:true,padding:const EdgeInsets.all(18),children:[

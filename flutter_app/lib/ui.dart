@@ -75,19 +75,42 @@ class ServiceGlyph extends StatelessWidget{
 }
 // Cashew CategoryEntry's 20/25 horizontal and 8 vertical spacing,
 // 28px icon, 15px gap, title 17, amount 20 bold.
+String chargeSummary(Charge c){
+ if(c.kind=='meter'||c.kind=='quantity')return c.usage==null?'Расход не указан':quantity(c.usage)+' '+c.unit;
+ if(c.amount==null)return c.kind=='fixed'?'Сумма не задана':'Сумма не указана';
+ return '';
+}
+
+/// One interaction and layout contract for amount-bearing rows.
+class LedgerRow extends StatelessWidget{
+ const LedgerRow({super.key,required this.leading,required this.title,required this.value,this.subtitle='',this.onTap,this.onLongPress,this.selected=false});
+ final Widget leading;
+ final String title,value,subtitle;
+ final VoidCallback? onTap,onLongPress;
+ final bool selected;
+ @override Widget build(BuildContext context)=>Padding(
+  padding:const EdgeInsets.symmetric(horizontal:10,vertical:2),child:Tappable(
+   color:selected?Theme.of(context).colorScheme.secondaryContainer:Colors.transparent,
+   borderRadius:12,onTap:onTap,onLongPress:onLongPress,
+   child:Padding(padding:const EdgeInsetsDirectional.fromSTEB(10,10,8,10),child:Row(children:[
+    leading,const SizedBox(width:12),
+    Expanded(child:LayoutBuilder(builder:(ctx,constraints)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Expanded(child:TextFont(text:title,fontSize:17,maxLines:3)),
+      const SizedBox(width:8),
+      ConstrainedBox(constraints:BoxConstraints(maxWidth:constraints.maxWidth*.49),child:TextFont(text:value,fontSize:18,fontWeight:FontWeight.bold,
+       autoSizeText:true,minFontSize:10,maxFontSize:18,maxLines:1,textAlign:TextAlign.end)),
+     ]),
+     if(subtitle.isNotEmpty)...[const SizedBox(height:3),Caption(subtitle,size:13)],
+    ]))),
+    if(onTap!=null)...[const SizedBox(width:4),const Icon(Symbols.chevron_right_rounded,size:18)],
+   ]))));
+}
 class ChargeRow extends StatelessWidget{
  const ChargeRow({super.key,required this.line,required this.subtitle,required this.value,this.onTap});
  final Charge line;final String subtitle,value;final VoidCallback? onTap;
- @override Widget build(BuildContext context)=>Tappable(color:Colors.transparent,borderRadius:12,onTap:onTap,
-  child:Padding(padding:const EdgeInsetsDirectional.fromSTEB(20,8,25,8),
-   child:Row(children:[ServiceGlyph(icon:line.icon,color:line.color,size:28),const SizedBox(width:15),
-    Expanded(child:LayoutBuilder(builder:(ctx,constraints)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Row(children:[Expanded(child:TextFont(text:line.name,fontSize:17,maxLines:2)),
-       const SizedBox(width:8),ConstrainedBox(constraints:BoxConstraints(maxWidth:constraints.maxWidth*.45),
-        child:TextFont(text:value,fontSize:20,fontWeight:FontWeight.bold,
-         autoSizeText:true,minFontSize:10,maxFontSize:20,maxLines:1,textAlign:TextAlign.end))]),
-      Caption(subtitle,size:13),
-    ])))])));
+ @override Widget build(BuildContext context)=>LedgerRow(leading:ServiceGlyph(icon:line.icon,color:line.color,size:28),
+  title:line.name,subtitle:subtitle,value:value,onTap:onTap);
 }
 class SectionTitle extends StatelessWidget{
  const SectionTitle(this.title,{super.key,this.action,this.icon=Symbols.edit_rounded,this.tooltip='Изменить'});

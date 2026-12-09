@@ -9,9 +9,9 @@ void main(){
   addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(Komunalka(ledger:Ledger.empty()));
   await tester.pumpAndSettle();
-  expect(find.text('Показания счётчиков'),findsOneWidget);
-  expect(find.text('Расчёт'),findsWidgets);
-  await tester.ensureVisible(find.byTooltip('Ввести показания'));await tester.tap(find.byTooltip('Ввести показания'));await tester.pumpAndSettle();
+  expect(find.text('Показания счётчиков'),findsNothing);
+  expect(find.text('Начисления'),findsOneWidget);
+  await tester.ensureVisible(find.text('Внести показания'));await tester.tap(find.text('Внести показания'));await tester.pumpAndSettle();
   expect(find.byType(TextFormField),findsWidgets);
   await tester.tap(find.byTooltip('Закрыть'));await tester.pumpAndSettle();
   await tester.tap(find.widgetWithText(NavigationDestination,'История'));await tester.pumpAndSettle();
@@ -23,7 +23,10 @@ void main(){
   tester.view.physicalSize=const Size(390,844);
   tester.view.devicePixelRatio=1;
   addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(Komunalka(ledger:Ledger.empty()));
+  final ledger=Ledger.empty();
+  final calculation=ledger.open(duePeriod());
+  for(var i=0;i<10;i++){calculation.lines.add(Charge(id:'test'+i.toString(),name:'Услуга '+i.toString(),kind:'fixed',unit:'мес.',icon:'key',color:0xff7086ae,rate:'1'));}
+  await tester.pumpWidget(Komunalka(ledger:ledger));
   await tester.pumpAndSettle();
   await tester.drag(find.byType(CustomScrollView).first,const Offset(0,-300));await tester.pumpAndSettle();
   final scroll= tester.widget<CustomScrollView>(find.byType(CustomScrollView).first).controller!;

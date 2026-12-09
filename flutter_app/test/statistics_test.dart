@@ -4,7 +4,6 @@ import 'package:komunalka_flutter/domain.dart';
 import 'package:komunalka_flutter/statistics.dart';
 import 'package:komunalka_flutter/ui.dart';
 import 'package:komunalka_flutter/cashew/barGraph.dart';
-import 'package:komunalka_flutter/cashew/pieGraph.dart';
 
 void main(){
  test('aggregate money formatting remains exact beyond safe double precision',(){
@@ -36,10 +35,9 @@ void main(){
   expect(g.present,[false,false,false,true,false,true]);
   expect(g.bars[4].barRods.first.toY,0);
   expect(l.periods.length,2);
-  await tester.scrollUntilVisible(find.byType(CashewPieGraph),180,scrollable:find.byType(Scrollable).first);
+  await tester.scrollUntilVisible(find.text('Структура начислений'),180,scrollable:find.byType(Scrollable).first);
   await tester.pumpAndSettle();
-  final pie=tester.widget<CashewPieGraph>(find.byType(CashewPieGraph));
-  expect(pie.data.length,4);
+  expect(find.byType(LedgerRow),findsNWidgets(4));
   expect(tester.takeException(),isNull);
  });
 }

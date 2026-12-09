@@ -93,12 +93,15 @@ void main(){
     setup(t,profile.value);
     await t.pumpWidget(wrap(Komunalka(ledger:fixture(theme))));
     await t.pumpAndSettle();
+    final calculation=find.byTooltip('Открыть расчёт');
+    await t.ensureVisible(calculation);await t.tap(calculation);await t.pumpAndSettle();
     final edit=find.byTooltip('Ввести показания');
     if(edit.evaluate().isEmpty){
      await t.scrollUntilVisible(edit,120,scrollable:find.byType(Scrollable).first);
     }
     await t.ensureVisible(edit);await t.tap(edit);await snap(t,tag+'-04-readings');
     await t.tap(find.byTooltip('Закрыть'));await t.pumpAndSettle();
+    await t.binding.handlePopRoute();await t.pumpAndSettle();
     await tab(t,'Ещё');
     await t.ensureVisible(find.text('Настройки'));await t.tap(find.text('Настройки'));await snap(t,tag+'-05-settings');
    });

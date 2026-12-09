@@ -9,10 +9,10 @@ import 'domain.dart';
 import 'ui.dart';
 
 class HomeMonthCard extends StatelessWidget{
- const HomeMonthCard({super.key,required this.calc,required this.onSelect,required this.onCalendar,required this.onDetails,required this.onReadings,required this.onShare});
+ const HomeMonthCard({super.key,required this.calc,required this.onSelect,required this.onCalendar,required this.onDetails,required this.onReadings});
  final Calculation calc;
  final ValueChanged<String> onSelect;
- final VoidCallback onCalendar,onDetails,onReadings,onShare;
+ final VoidCallback onCalendar,onDetails,onReadings;
  void step(int n){try{final p=shiftPeriod(calc.period,n);if(p!='9999-12')onSelect(p);}on FormatException{}}
  @override Widget build(BuildContext context){
   final meters=calc.lines.where((l)=>l.kind=='meter').toList();
@@ -44,14 +44,13 @@ class HomeMonthCard extends StatelessWidget{
     TextFont(text:complete?'Расчёт сформирован':!calc.hasInput?'Расчёт ещё не заполнен':ready<meters.length?'Осталось внести показания':'Проверьте начисления и тарифы',fontSize:15,fontWeight:FontWeight.bold,maxLines:3),
     if(!complete)Caption(meters.isEmpty?'Заполните начисления':ready.toString()+' из '+meters.length.toString()+' счётчиков заполнено'),
    ])),
-   if(complete)IconButton(tooltip:'Поделиться расчётом',onPressed:onShare,icon:const Icon(Symbols.share_rounded)),
   ]);
   final footer=ColoredBox(color:getColor(context,'lightDarkAccentHeavyLight'),child:Padding(
    padding:const EdgeInsets.fromLTRB(14,12,14,14),child:Column(children:[
     state,
     if(!complete)...[
      if(meters.isNotEmpty&&ready<meters.length)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:ClipRRect(borderRadius:BorderRadius.circular(50),child:LinearProgressIndicator(value:ready/meters.length,minHeight:8))),
-     const SizedBox(height:8),Primary(meters.isEmpty?'Открыть расчёт':'Внести показания',meters.isEmpty?onDetails:onReadings,icon:meters.isEmpty?Symbols.receipt_long_rounded:Symbols.edit_rounded),
+     const SizedBox(height:8),Primary(ready==meters.length?'Открыть расчёт':'Внести показания',ready==meters.length?onDetails:onReadings,icon:ready==meters.length?Symbols.receipt_long_rounded:Symbols.edit_rounded),
     ],
    ]),
   ));
@@ -84,6 +83,7 @@ class HomeTrend extends StatelessWidget{
    borderRadius:18,color:getColor(context,'lightDarkAccentHeavyLight'),onTap:onTap,child:Padding(
     padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      Row(children:[const Expanded(child:Caption('Квартплата за 6 месяцев')),if(diff!=null)Flexible(child:TextFont(text:(diff>0?'+':'')+money(diff),fontSize:14,fontWeight:FontWeight.bold,maxLines:1))]),
+     if(diff!=null&&before!=null&&before>0)Caption((diff>0?'+':'')+(diff/before*100).toStringAsFixed(1).replaceAll('.',',')+'% к предыдущему месяцу'),
      const SizedBox(height:14),
      if(known.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(14),child:Caption('Недостаточно завершённых расчётов')))
      else SizedBox(height:100,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[for(final v in values)bar(v)])),

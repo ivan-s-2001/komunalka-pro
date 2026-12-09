@@ -111,7 +111,7 @@ class _ServicesPageState extends State<ServicesPage>{
     CategoryIcon(icon:serviceIcon(s.icon),color:Color(s.color),size:28),
     const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      TextFont(text:s.name,fontSize:17,maxLines:2),
-     Caption(archived?'Архив с '+monthName(s.until!):s.kind=='manual'?kinds[s.kind]!:s.rateAt(effective).isEmpty?'Тариф не настроен':s.rateAt(effective).replaceAll('.',',')+' ₽ / '+s.unit),
+     Caption(archived?'Архив с '+monthName(s.until!):s.kind=='manual'?kinds[s.kind]!:s.rateAt(effective).isEmpty?'Тариф не настроен':s.rateAt(effective).replaceAll('.',',')+(s.kind=='fixed'?' ₽ / мес.':' ₽ / '+s.unit)),
     ])),
     if(dragIndex!=null)ReorderableDragStartListener(index:dragIndex,child:const Padding(padding:EdgeInsets.all(12),child:Icon(Symbols.drag_handle_rounded)))
     else IconButton(tooltip:archived?'Восстановить':'Действия',icon:Icon(archived?Symbols.restore_rounded:Symbols.more_vert_rounded),
@@ -133,7 +133,7 @@ class _ServicesPageState extends State<ServicesPage>{
   return Scaffold(
    floatingActionButton:FloatingActionButton(heroTag:null,tooltip:'Добавить услугу',onPressed:catalog,child:const Icon(Symbols.add_rounded)),
    body:CashewPage(title:'Услуги и тарифы',backButton:true,allowDismiss:!dragging,scrollToTop:false,
-    actions:[IconButton(tooltip:'Добавить услугу',onPressed:catalog,icon:const Icon(Symbols.add_rounded))],
+    actions:const [],
     children:[
      TextInput(labelText:'Поиск услуг',icon:Symbols.search_rounded,onChanged:(v)=>setState(()=>search=v)),
      const SizedBox(height:8),

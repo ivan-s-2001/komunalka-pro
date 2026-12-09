@@ -57,8 +57,9 @@ String historyReport(Calculation c)=>[
 ].join('\n');
 
 class HistoryPage extends StatefulWidget{
- const HistoryPage({super.key,required this.ledger,required this.selectedPeriod,required this.onOpen,required this.actions,this.onMessage,this.pageKey});
+ const HistoryPage({super.key,required this.ledger,required this.selectedPeriod,required this.onOpen,required this.actions,this.onMessage,this.pageKey,this.onOpenCalculation});
  final Ledger ledger;final String selectedPeriod;final ValueChanged<String> onOpen;final List<Widget> actions;final ValueChanged<String>? onMessage;final GlobalKey<CashewPageState>? pageKey;
+ final ValueChanged<String>? onOpenCalculation;
  @override State<HistoryPage> createState()=>_HistoryPageState();
 }
 class _HistoryPageState extends State<HistoryPage>{
@@ -86,6 +87,7 @@ class _HistoryPageState extends State<HistoryPage>{
   if(result=='copy'){await Clipboard.setData(ClipboardData(text:historyReport(c)));if(mounted)widget.onMessage?.call('Расчёт скопирован');}
  }
  void openDetails(Calculation c){
+  if(widget.onOpenCalculation!=null){widget.onOpenCalculation!(c.period);return;}
   Navigator.of(context).push(MaterialPageRoute(builder:(_)=>HistoryDetail(
    calculation:c,onEdit:()=>widget.onOpen(c.period),onMessage:widget.onMessage,
   )));
@@ -131,26 +133,11 @@ class HistoryEntry extends StatelessWidget{
  @override Widget build(BuildContext context){
   final c=calculation;
   final title=showYear?monthName(c.period):monthNames[int.parse(c.period.substring(5))-1];
-  return Padding(padding:const EdgeInsets.symmetric(horizontal:13,vertical:2),child:Tappable(
-   borderRadius:12,color:Colors.transparent,onTap:onTap,onLongPress:onLongPress,
-   child:Padding(padding:const EdgeInsetsDirectional.fromSTEB(8,10,8,10),child:Row(children:[
-    Container(width:44,height:44,decoration:BoxDecoration(
-     color:Theme.of(context).colorScheme.secondaryContainer.withOpacity(.65),borderRadius:BorderRadius.circular(14)),
-     child:Icon(c.complete?Symbols.receipt_long_rounded:Symbols.edit_note_rounded,size:24,color:Theme.of(context).colorScheme.onSecondaryContainer)),
-    const SizedBox(width:13),
-    Expanded(child:LayoutBuilder(builder:(ctx,constraints)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-     Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Expanded(child:TextFont(text:title,fontSize:17,fontWeight:FontWeight.bold,maxLines:2)),
-      const SizedBox(width:8),
-      ConstrainedBox(constraints:BoxConstraints(maxWidth:constraints.maxWidth*.52),child:TextFont(text:historyMoney(c.total),
-       fontSize:18,fontWeight:FontWeight.bold,autoSizeText:true,minFontSize:10,maxFontSize:18,maxLines:1,textAlign:TextAlign.end)),
-     ]),
-     const SizedBox(height:3),
-     Caption(dateLabel(c.start)+' — '+dateLabel(c.end),size:12),
-     if(!c.complete)const Caption('Черновик · предварительная сумма',size:12),
-    ]))),
-   ])),
-  ));
+  return LedgerRow(leading:Container(width:40,height:40,decoration:BoxDecoration(
+   color:Theme.of(context).colorScheme.secondaryContainer.withOpacity(.65),borderRadius:BorderRadius.circular(12)),
+   child:Icon(c.complete?Symbols.receipt_long_rounded:Symbols.edit_note_rounded,size:22,color:Theme.of(context).colorScheme.onSecondaryContainer)),
+   title:title,subtitle:dateLabel(c.start)+' — '+dateLabel(c.end)+(c.complete?'':' · Черновик'),
+   value:historyMoney(c.total),onTap:onTap,onLongPress:onLongPress);
  }
 }
 class HistoryDetail extends StatelessWidget{
@@ -177,7 +164,7 @@ class HistoryDetail extends StatelessWidget{
     Caption(c.complete?'Расчёт сформирован':'Предварительный итог'),
    ])),
    const SectionTitle('Начисления'),
-   for(final l in c.lines)ChargeRow(line:l,subtitle:historyDescription(l),value:historyMoney(l.amount)),
+   for(final l in c.lines)ChargeRow(line:l,subtitle:chargeSummary(l),value:historyMoney(l.amount)),
    if(c.adjustments.isNotEmpty)...[
     const SectionTitle('Корректировки'),
     for(final a in c.adjustments)SettingsRow(title:a.name,icon:Symbols.receipt_long_rounded,value:historyMoney(a.kopecks)),

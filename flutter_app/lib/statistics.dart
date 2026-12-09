@@ -7,7 +7,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'cashew/pageFramework.dart';
 import 'cashew/lineGraph.dart';
 import 'cashew/barGraph.dart';
-import 'cashew/pieGraph.dart';
 import 'cashew/textWidgets.dart';
 import 'cashew/tappable.dart';
 import 'domain.dart';
@@ -41,7 +40,7 @@ class _StatisticsPageState extends State<StatisticsPage>{
  int length=6;
  String? end,selected;
  String mode='cost';
- bool bars=false;
+ bool bars=true;
  String get latest{
   final keys=widget.ledger.periods.values.where((c)=>c.complete).map((c)=>c.period).toList()..sort();
   return keys.isEmpty?duePeriod():keys.last;
@@ -112,7 +111,6 @@ class _StatisticsPageState extends State<StatisticsPage>{
   final useBars=bars||segments.any((s)=>s.length==1)||months.length<2;
   final groups=[for(var i=0;i<values.length;i++)makeGroupData(i,values[i]??0,0,values[i]==null?Colors.transparent:color)];
   final initial=[for(var i=0;i<values.length;i++)makeGroupData(i,0,0,values[i]==null?Colors.transparent:color)];
-  final pie=[for(final c in cats)if(c.sum>BigInt.zero)PieSlice(c.id,c.name,c.sum.toDouble(),Color(c.color),serviceIcon(c.icon))];
   final graphKey=(cat?.id??'all')+'-'+metric+'-'+months.last+'-'+length.toString();
   return CashewPage(key:widget.pageKey,title:'Аналитика',actions:widget.actions,children:[
    Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -123,7 +121,7 @@ class _StatisticsPageState extends State<StatisticsPage>{
      child:Row(children:[Expanded(child:Caption(monthName(months.first)+' — '+monthName(months.last))),const Icon(Symbols.calendar_month_rounded,size:20)]))),
     const SizedBox(height:8),Caption('Завершено '+count.toString()+' из '+months.length.toString()+' расчётов'),
     TextFont(text:exactMoney(total),fontSize:35,fontWeight:FontWeight.bold,maxLines:1,autoSizeText:true,minFontSize:18,maxFontSize:35),
-    const Caption('Итого за период, с корректировками'),
+    Caption('Итого за период, с корректировками'+(count==0?'':' · В среднем '+exactMoney(total~/BigInt.from(count))+' / мес.')),
    ])),
    if(count==0)const Padding(padding:EdgeInsets.all(24),child:Caption('В выбранном периоде нет завершённых расчётов.'))
    else ...[
@@ -146,20 +144,16 @@ class _StatisticsPageState extends State<StatisticsPage>{
       labelAt:(i)=>i>=0&&i<months.length?label(months[i]):'',formatValue:formatted,formatAxis:compactAxis)),
     const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:8),child:Caption('Пропуски — нет завершённого расчёта или данных услуги.')),
     const SectionTitle('Структура начислений'),
-    Center(child:CashewPieGraph(data:pie,selected:cat?.id,onSelect:(id)=>setState((){selected=id;mode='cost';}),
-     center:Column(mainAxisSize:MainAxisSize.min,children:[
-      TextFont(text:cat==null?'Начислено':cat.name,fontSize:10,maxLines:2,textAlign:TextAlign.center),
-      TextFont(text:exactMoney(cat?.sum??charges),fontSize:14,fontWeight:FontWeight.bold,maxLines:1,autoSizeText:true,minFontSize:8,maxFontSize:14),
-     ]))),
-    const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:8),child:Caption('По услугам, без корректировок. Нажмите на сектор или строку для детализации.')),
-    for(final c in cats)Padding(padding:const EdgeInsets.symmetric(horizontal:10),child:Tappable(
-     borderRadius:15,color:c.id==cat?.id?Theme.of(context).colorScheme.secondaryContainer:Colors.transparent,onTap:()=>select(c.id),
-     child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[
-      ServiceGlyph(icon:c.icon,color:c.color),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-       TextFont(text:c.name,fontSize:17,maxLines:2),
-       Caption(charges==BigInt.zero?'0%':NumberFormat('0.#','ru_RU').format(c.sum.toDouble()/charges.toDouble()*100)+'%')])),
-      Flexible(child:TextFont(text:exactMoney(c.sum),fontSize:17,fontWeight:FontWeight.bold,autoSizeText:true,minFontSize:10,maxFontSize:17,maxLines:1)),
-     ])))),
+    const Padding(padding:EdgeInsets.symmetric(horizontal:18,vertical:8),child:Caption('По услугам, без корректировок. Нажмите на строку для детализации.')),
+    for(final c in cats)...[
+     LedgerRow(leading:ServiceGlyph(icon:c.icon,color:c.color),title:c.name,
+      subtitle:charges==BigInt.zero?'0%':NumberFormat('0.#','ru_RU').format(c.sum.toDouble()/charges.toDouble()*100)+'%',
+      value:exactMoney(c.sum),selected:c.id==cat?.id,onTap:()=>select(c.id)),
+     Padding(padding:const EdgeInsetsDirectional.fromSTEB(62,0,20,8),child:ClipRRect(
+      borderRadius:BorderRadius.circular(6),child:LinearProgressIndicator(
+       value:charges==BigInt.zero?0:(c.sum.toDouble()/charges.toDouble()).clamp(0.0,1.0).toDouble(),
+       minHeight:6,color:Color(c.color)))),
+    ],
     const SectionTitle('По месяцам'),
     for(var i=months.length-1;i>=0;i--)SettingsRow(title:monthName(months[i]),icon:Symbols.calendar_month_rounded,
      subtitle:complete[i]==null?'Нет завершённого расчёта':null,value:values[i]==null?'—':formatted(values[i]!),

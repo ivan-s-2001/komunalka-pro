@@ -15,8 +15,6 @@ import 'periodPicker.dart';
 import 'cashew/openPopup.dart';
 import 'cashew/fadeIndexedStack.dart';
 import 'cashew/textWidgets.dart';
-import 'cashew/animatedExpanded.dart';
-import 'cashew/tappable.dart';
 import 'domain.dart';
 import 'ui.dart';
 import 'adjustmentEditor.dart';
@@ -106,19 +104,12 @@ class _KomunalkaState extends State<Komunalka>{
  }
  List<Widget> pageActions(BuildContext ctx)=>[IconButton(onPressed:()=>menu(ctx),icon:const Icon(Symbols.more_vert_rounded),tooltip:'Меню')];
  Widget home(BuildContext ctx){
-  final meters=calc.lines.where((x)=>x.kind=='meter').toList();
   final overview=HomeMonthCard(calc:calc,onSelect:selectPeriod,onCalendar:()=>monthPicker(ctx),
-   onDetails:()=>openCalculation(ctx),onReadings:()=>readings(ctx),onShare:()=>report(ctx));
-  final readingsBlock=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   SectionTitle('Показания счётчиков',action:meters.isEmpty?()=>services(ctx):()=>readings(ctx),tooltip:'Ввести показания'),
-   if(meters.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Caption('Нет услуг с расчётом по счётчикам')),
-   for(final c in meters)ChargeRow(line:c,subtitle:(c.previous.isEmpty?'—':c.previous)+' → '+(c.current.isEmpty?'—':c.current)+' '+c.unit,
-    value:quantity(c.usage),onTap:()=>lineSheet(ctx,c)),
-  ]);
+   onDetails:()=>openCalculation(ctx),onReadings:()=>readings(ctx));
   final chargesBlock=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   SectionTitle('Расчёт',action:()=>openCalculation(ctx),icon:Symbols.chevron_right_rounded,tooltip:'Открыть расчёт'),
+   SectionTitle('Начисления',action:()=>openCalculation(ctx),icon:Symbols.chevron_right_rounded,tooltip:'Открыть расчёт'),
    if(calc.lines.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Primary('Добавить услугу',()=>services(ctx),icon:Symbols.add_rounded)),
-   for(final c in calc.lines)ChargeRow(line:c,subtitle:description(c),value:money(c.amount),onTap:()=>lineSheet(ctx,c)),
+   for(final c in calc.lines)ChargeRow(line:c,subtitle:chargeSummary(c),value:money(c.amount),onTap:()=>lineSheet(ctx,c)),
    for(var i=0;i<calc.adjustments.length;i++)SettingsRow(title:calc.adjustments[i].name,icon:Symbols.receipt_long_rounded,value:money(calc.adjustments[i].kopecks),onTap:editable?()=>adjust(ctx,index:i):null),
   ]);
   final trend=Column(children:[SectionTitle('Динамика',action:()=>chooseTab(2),icon:Symbols.chevron_right_rounded,tooltip:'Аналитика'),HomeTrend(ledger:ledger,period:period,onTap:()=>chooseTab(2))]);
@@ -126,11 +117,18 @@ class _KomunalkaState extends State<Komunalka>{
    IconButton(onPressed:()=>homeSettings(ctx),icon:const Icon(Symbols.more_vert_rounded),tooltip:'Настроить главную'),
   ],children:[
    LayoutBuilder(builder:(context,c){
-    final left=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[overview,if(ledger.showHomeMeters)readingsBlock]);
+    final left=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[overview]);
     final right=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[if(ledger.showHomeCharges)chargesBlock,if(ledger.showHomeGraph)trend]);
     return c.maxWidth>=850?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(child:left),Expanded(child:right)]):Column(children:[left,right]);
    }),
   ]);
+ }
+ Future<void> openPeriodCalculation(BuildContext ctx,String p)async{
+  if(!validPeriod(p)||p=='9999-12')return;
+  final oldPeriod=period,oldCalc=calc,oldUnlocked=unlocked;
+  setState((){period=p;calc=ledger.open(p);unlocked=false;});
+  try{await openCalculation(ctx);}
+  finally{if(mounted)setState((){period=oldPeriod;calc=oldCalc;unlocked=oldUnlocked;});}
  }
  Future<void> openCalculation(BuildContext ctx)async{
   await Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>StatefulBuilder(builder:(route,local){
@@ -139,18 +137,20 @@ class _KomunalkaState extends State<Komunalka>{
     IconButton(tooltip:'Поделиться расчётом',onPressed:calc.complete?()=>report(route):null,icon:const Icon(Symbols.share_rounded)),
    ],children:[
     Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-     TextFont(text:money(calc.total),fontSize:29,fontWeight:FontWeight.bold),Caption(dateLabel(calc.start)+' — '+dateLabel(calc.end)),
+     Caption(dateLabel(calc.start)+' — '+dateLabel(calc.end)),
+     TextFont(text:money(calc.total),fontSize:29,fontWeight:FontWeight.bold),
+     Caption(calc.complete?'Расчёт сформирован':'Предварительный итог'),
     ])),
     if(!editable)SettingsRow(title:'Исторический расчёт',subtitle:'Изменения требуют подтверждения',icon:Symbols.lock_rounded,onTap:()=>refresh(()=>unlock(route))),
-    SectionTitle('Показания счётчиков',action:()=>refresh(()=>readings(route)),tooltip:'Ввести показания'),
-    for(final c in calc.lines.where((l)=>l.kind=='meter'))ChargeRow(line:c,subtitle:(c.previous.isEmpty?'—':c.previous)+' → '+(c.current.isEmpty?'—':c.current)+' '+c.unit,value:quantity(c.usage),onTap:()=>refresh(()=>lineSheet(route,c))),
-    SectionTitle('Расчёт',action:editable?()=>refresh(()=>adjust(route)):null,icon:Symbols.add_rounded,tooltip:'Добавить корректировку'),
+    SectionTitle('Начисления',action:calc.lines.any((c)=>c.kind=='meter')?()=>refresh(()=>readings(route)):null,tooltip:'Ввести показания'),
     if(calc.lines.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Primary('Добавить услугу',()=>refresh(()=>services(route)))),
-    for(final c in calc.lines)ChargeRow(line:c,subtitle:description(c),value:money(c.amount),onTap:()=>refresh(()=>lineSheet(route,c))),
+    for(final c in calc.lines)ChargeRow(line:c,subtitle:chargeSummary(c),value:money(c.amount),onTap:()=>refresh(()=>lineSheet(route,c))),
+    if(calc.adjustments.isNotEmpty)const SectionTitle('Корректировки'),
     for(var i=0;i<calc.adjustments.length;i++)SettingsRow(title:calc.adjustments[i].name,icon:Symbols.receipt_long_rounded,value:money(calc.adjustments[i].kopecks),onTap:editable?()=>refresh(()=>adjust(route,index:i)):null),
+    if(editable)SettingsRow(title:'Добавить корректировку',icon:Symbols.add_rounded,onTap:()=>refresh(()=>adjust(route))),
     if(calc.unusedCredit>0)Padding(padding:const EdgeInsets.all(18),child:Caption('Неиспользованный зачёт: '+money(calc.unusedCredit))),
     if(calc.note.isNotEmpty)Padding(padding:const EdgeInsets.all(18),child:Caption(calc.note)),
-    Padding(padding:const EdgeInsets.all(18),child:Primary('Поделиться расчётом',()=>report(route),icon:Symbols.share_rounded,disabled:!calc.complete)),
+    const SizedBox(height:24),
    ]);
    return Scaffold(body:page);
   })));
@@ -161,8 +161,7 @@ class _KomunalkaState extends State<Komunalka>{
     afterWidget:Switch(value:value,onChanged:(v){update(()=>changed(v));local((){});}));
    return Scaffold(body:CashewPage(title:'Настройка главной',backButton:true,children:[
     const SettingsHeader(title:'Блоки главной страницы'),
-    row('Показания счётчиков',Symbols.speed_rounded,ledger.showHomeMeters,(v)=>ledger.showHomeMeters=v),
-    row('Расчёт',Symbols.receipt_long_rounded,ledger.showHomeCharges,(v)=>ledger.showHomeCharges=v),
+    row('Начисления',Symbols.receipt_long_rounded,ledger.showHomeCharges,(v)=>ledger.showHomeCharges=v),
     row('Динамика',Symbols.bar_chart_rounded,ledger.showHomeGraph,(v)=>ledger.showHomeGraph=v),
     const Padding(padding:EdgeInsets.all(18),child:Caption('Карточка расчётного месяца всегда остаётся на главной.')),
    ]));
@@ -173,11 +172,6 @@ class _KomunalkaState extends State<Komunalka>{
   if(c.kind=='manual')return c.current.isEmpty?'Внести сумму из квитанции':'Сумма из квитанции';
   return c.usage==null?rateLabel(c):quantity(c.usage)+' '+c.unit+' × '+c.rate.replaceAll('.',',')+' ₽';
  }
- Widget detailsPage()=>Scaffold(body:CashewPage(title:monthName(period),backButton:true,allowDismiss:true,padding:const EdgeInsets.all(18),children:[
-   TextFont(text:money(calc.total),fontSize:29,fontWeight:FontWeight.bold),Caption(dateLabel(calc.start)+' — '+dateLabel(calc.end)),
-   const SizedBox(height:18),for(final c in calc.lines)ChargeRow(line:c,subtitle:description(c),value:money(c.amount)),
-   for(final a in calc.adjustments)SettingsRow(title:a.name,icon:Symbols.receipt_long_rounded,value:money(a.kopecks)),
-   if(calc.note.isNotEmpty)Caption(calc.note)]));
  Future<void> unlock(BuildContext ctx)async{
   final ok=await confirm(ctx,'Редактировать историю?','Соседние периоды не будут автоматически пересчитаны.');
   if(ok==true&&mounted)setState(()=>unlocked=true);
@@ -189,46 +183,90 @@ class _KomunalkaState extends State<Komunalka>{
   final p=await pickPeriod(ctx,period,saved:ledger.periods.values.where((c)=>c.hasInput).map((c)=>c.period));
   if(p!=null&&mounted)selectPeriod(p);
  }
- Widget meterFields(Charge c,StateSetter local){
-  void change(VoidCallback f){update(f);local((){});}
+ Widget meterFields(Charge c,StateSetter local,{bool editPrevious=false,bool showIdentity=true}){
+  void change(VoidCallback f){local(f);}
   return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   Row(children:[ServiceGlyph(icon:c.icon,color:c.color),const SizedBox(width:12),Expanded(child:TextFont(text:c.name,fontSize:17,fontWeight:FontWeight.bold))]),
-   const SizedBox(height:12),Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Expanded(child:NumericField(label:'Предыдущее',value:c.previous,onChanged:(v)=>change(()=>c.previous=v),
-     error:c.previous.isNotEmpty&&scaled(c.previous,3)==null?'Проверьте число':null)),
+   if(showIdentity)...[
+    Row(children:[ServiceGlyph(icon:c.icon,color:c.color),const SizedBox(width:12),Expanded(child:TextFont(text:c.name,fontSize:17,fontWeight:FontWeight.bold))]),
+    const SizedBox(height:12),
+   ],
+   Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Expanded(child:editPrevious||c.previous.isEmpty?
+     NumericField(key:ValueKey(c.id+'-previous'),label:'Предыдущие',value:c.previous,onChanged:(v)=>change(()=>c.previous=v),
+      error:c.previous.isNotEmpty&&scaled(c.previous,3)==null?'Проверьте число':null):
+     Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Caption('Предыдущие'),const SizedBox(height:10),
+      TextFont(text:c.previous+' '+c.unit,fontSize:18,fontWeight:FontWeight.bold,maxLines:2),
+     ])),
     const SizedBox(width:12),
-    Expanded(child:NumericField(label:'Текущее',value:c.current,onChanged:(v)=>change(()=>c.current=v),
+    Expanded(child:NumericField(key:ValueKey(c.id+'-current'),label:'Текущие',value:c.current,onChanged:(v)=>change(()=>c.current=v),
      error:c.current.isNotEmpty&&c.usage==null?'Проверьте показание':null))]),
-   const SizedBox(height:8),Caption('Расход: '+quantity(c.usage)+' '+c.unit+' · '+money(c.amount)),const SizedBox(height:8),const Divider(),
+   const SizedBox(height:8),Caption('Расход: '+quantity(c.usage)+' '+c.unit),
+   const SizedBox(height:8),const Divider(),
   ]);
  }
+ Charge copyCharge(Charge c)=>Charge.fromJson(c.toJson());
+ bool validInput(Charge c){
+  if(c.kind=='meter'){
+   if(c.previous.isNotEmpty&&scaled(c.previous,3)==null)return false;
+   if(c.current.isNotEmpty&&c.usage==null)return false;
+  }
+  if(c.kind=='manual'&&c.current.isNotEmpty&&scaled(c.current,2)==null)return false;
+  if(c.kind=='quantity'&&c.current.isNotEmpty&&scaled(c.current,3)==null)return false;
+  return c.kind=='manual'||c.rate.isEmpty||scaled(c.rate,c.kind=='fixed'?2:4)!=null;
+ }
+ void applyCharge(Charge target,Charge draft){
+  target.previous=draft.previous;target.current=draft.current;target.rate=draft.rate;
+ }
  Future<void> readings(BuildContext ctx)async{
-  if(!editable){await unlock(ctx);if(!editable||!mounted)return;}
-  await cashewSheet(ctx,'Показания счётчиков',(s)=>StatefulBuilder(builder:(s,local)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   for(final c in calc.lines.where((x)=>x.kind=='meter'))meterFields(c,local),
-   Primary('Готово',()=>Navigator.pop(s),icon:Symbols.check_rounded),
-  ])),subtitle:monthName(period)+' · '+dateLabel(calc.end));
+  if(!editable){await unlock(ctx);if(!editable||!mounted||!ctx.mounted)return;}
+  final target=calc;
+  final originals=target.lines.where((x)=>x.kind=='meter').toList();
+  final drafts=originals.map(copyCharge).toList();
+  final accepted=await cashewSheet<bool>(ctx,'Показания счётчиков',(s)=>StatefulBuilder(builder:(s,local)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+   if(drafts.isEmpty)const Caption('Нет услуг с расчётом по счётчикам'),
+   for(final c in drafts)meterFields(c,local),
+   Primary('Сохранить',()=>Navigator.pop(s,true),icon:Symbols.check_rounded,disabled:drafts.isEmpty||drafts.any((c)=>!validInput(c))),
+  ])),subtitle:monthName(period)+' · '+dateLabel(target.end));
+  if(accepted==true&&mounted)update((){for(var i=0;i<originals.length;i++)applyCharge(originals[i],drafts[i]);});
  }
  Future<void> lineSheet(BuildContext ctx,Charge c)async{
-  await cashewSheet(ctx,c.name,(s)=>StatefulBuilder(builder:(s,local){
-   void change(VoidCallback f){update(f);local((){});}
+  final edit=await cashewSheet<bool>(ctx,c.name,(s)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+   TextFont(text:money(c.amount),fontSize:29,fontWeight:FontWeight.bold),
+   const SizedBox(height:14),
+   if(c.kind=='meter')...[
+    detailValue('Предыдущие показания',c.previous.isEmpty?'—':c.previous+' '+c.unit),
+    detailValue('Текущие показания',c.current.isEmpty?'—':c.current+' '+c.unit),
+   ],
+   if(c.kind=='meter'||c.kind=='quantity')...[
+    detailValue('Расход',quantity(c.usage)+' '+c.unit),
+    detailValue('Тариф',rateLabel(c)),
+   ],
+   if(c.kind=='fixed')detailValue('Фиксированная сумма',money(c.amount)),
+   if(c.kind=='manual')detailValue('Сумма из квитанции',money(c.amount)),
+   const SizedBox(height:16),
+   Primary(editable?'Изменить':'Редактировать месяц',()=>Navigator.pop(s,true),icon:Symbols.edit_rounded),
+  ]),subtitle:monthName(period));
+  if(edit!=true||!mounted||!ctx.mounted)return;
+  if(!editable){await unlock(ctx);if(!editable||!mounted||!ctx.mounted)return;}
+  final draft=copyCharge(c);
+  final accepted=await cashewSheet<bool>(ctx,'Редактировать начисление',(s)=>StatefulBuilder(builder:(s,local){
+   void change(VoidCallback f){local(f);}
    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    if(editable&&c.kind=='meter')meterFields(c,local)
-    else if(c.kind=='meter')...[
-     Caption('Предыдущее: '+c.previous+' '+c.unit),Caption('Текущее: '+c.current+' '+c.unit),
-     Caption('Расход: '+quantity(c.usage)+' '+c.unit)],
-    if(editable&&['manual','quantity'].contains(c.kind))NumericField(label:c.kind=='manual'?'Сумма, ₽':'Количество, '+c.unit,
-     value:c.current,onChanged:(v)=>change(()=>c.current=v),error:c.current.isNotEmpty&&scaled(c.current,c.kind=='manual'?2:3)==null?'Проверьте число':null),
-    if(c.kind!='manual')...[
-     if(editable)NumericField(label:c.kind=='fixed'?'Сумма, ₽':'Тариф, ₽ / '+c.unit,value:c.rate,onChanged:(v)=>change(()=>c.rate=v),
-      error:c.rate.isNotEmpty&&scaled(c.rate,c.kind=='fixed'?2:4)==null?'Проверьте тариф':null)
-     else Caption(rateLabel(c))],
-    const SizedBox(height:16),TextFont(text:money(c.amount),fontSize:29,fontWeight:FontWeight.bold),
-    const SizedBox(height:14),if(editable)Primary('Готово',()=>Navigator.pop(s))
-    else Primary('Редактировать месяц',()async{Navigator.pop(s);await unlock(ctx);if(editable&&mounted)lineSheet(ctx,c);})
+    if(draft.kind=='meter')meterFields(draft,local,editPrevious:true,showIdentity:false),
+    if(['manual','quantity'].contains(draft.kind))NumericField(label:draft.kind=='manual'?'Сумма, ₽':'Количество, '+draft.unit,
+     value:draft.current,onChanged:(v)=>change(()=>draft.current=v),error:draft.current.isNotEmpty&&scaled(draft.current,draft.kind=='manual'?2:3)==null?'Проверьте число':null),
+    if(draft.kind!='manual')NumericField(label:draft.kind=='fixed'?'Сумма, ₽':'Тариф, ₽ / '+draft.unit,value:draft.rate,onChanged:(v)=>change(()=>draft.rate=v),
+     error:draft.rate.isNotEmpty&&scaled(draft.rate,draft.kind=='fixed'?2:4)==null?'Проверьте тариф':null),
+    const SizedBox(height:16),TextFont(text:money(draft.amount),fontSize:29,fontWeight:FontWeight.bold),
+    const SizedBox(height:14),Primary('Сохранить',()=>Navigator.pop(s,true),icon:Symbols.check_rounded,disabled:!validInput(draft)),
    ]);
-  }),subtitle:monthName(period));
+  }),subtitle:c.name+' · '+monthName(period));
+  if(accepted==true&&mounted)update(()=>applyCharge(c,draft));
  }
+ Widget detailValue(String label,String value)=>Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[
+  Expanded(child:Caption(label)),const SizedBox(width:12),Flexible(child:TextFont(text:value,fontSize:15,fontWeight:FontWeight.bold,textAlign:TextAlign.end,maxLines:3)),
+ ]));
  Future<void> adjust(BuildContext ctx,{int? index})async{
   if(!editable)return;
   final target=calc;
@@ -258,49 +296,20 @@ class _KomunalkaState extends State<Komunalka>{
    TextButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:text));message('Расчёт скопирован');},
     icon:const Icon(Symbols.content_copy_rounded),label:const Text('Копировать текст'))]));
  }
- Widget history(BuildContext ctx)=>HistoryPage(ledger:ledger,selectedPeriod:period,onOpen:selectPeriod,actions:const [],onMessage:message,pageKey:pageKeys[1]);
- Widget statistics(BuildContext ctx)=>StatisticsPage(ledger:ledger,actions:pageActions(ctx),onPeriod:selectPeriod,pageKey:pageKeys[2]);
+ Widget history(BuildContext ctx)=>HistoryPage(ledger:ledger,selectedPeriod:period,onOpen:selectPeriod,onOpenCalculation:(p)=>openPeriodCalculation(ctx,p),actions:const [],onMessage:message,pageKey:pageKeys[1]);
+ Widget statistics(BuildContext ctx)=>StatisticsPage(ledger:ledger,actions:pageActions(ctx),onPeriod:(p)=>openPeriodCalculation(ctx,p),pageKey:pageKeys[2]);
  Future<void> finishOnboarding(Ledger next)async{
   if(widget.prefs!=null&&!(await widget.prefs!.setString(storageKey,next.encode())))throw StateError('Не удалось сохранить данные');
   if(mounted)setState((){ledger=next;period=duePeriod();calc=ledger.open(period);onboarding=false;tab=0;unlocked=false;});
  }
  Widget more(BuildContext ctx)=>CashewPage(key:pageKeys[3],title:'Ещё',children:[
   const SettingsHeader(title:'Управление'),
-  SettingsRow(title:'Услуги',subtitle:'Состав начислений',icon:Symbols.category_rounded,onTap:()=>services(ctx)),
-  SettingsRow(title:'Тарифы',subtitle:'Действующие и прежние ставки',icon:Symbols.receipt_long_rounded,onTap:()=>catalogHistory(ctx,false)),
-  SettingsRow(title:'Показания',subtitle:'История по каждому счётчику',icon:Symbols.speed_rounded,onTap:()=>catalogHistory(ctx,true)),
+  SettingsRow(title:'Услуги и тарифы',subtitle:'Состав начислений и история тарифов',icon:Symbols.category_rounded,onTap:()=>services(ctx)),
   const SettingsHeader(title:'Приложение'),
   SettingsRow(title:'Расчётный цикл',subtitle:ledger.cycleDay.toString()+' число каждого месяца',icon:Symbols.calendar_month_rounded,onTap:()=>cycle(ctx)),
   SettingsRow(title:'Настройки',icon:Symbols.settings_rounded,onTap:()=>menu(ctx)),
   SettingsRow(title:'Резервные копии',subtitle:'Экспорт и восстановление',icon:Symbols.backup_rounded,onTap:()=>backup(ctx)),
  ]);
- Future<void> catalogHistory(BuildContext ctx,bool meters)async{
-  await Navigator.of(ctx).push(MaterialPageRoute(builder:(route)=>Scaffold(body:CashewPage(
-   title:meters?'Показания':'Тарифы',backButton:true,children:[
-    for(final svc in ledger.services.where((s)=>meters?s.kind=='meter':s.kind!='manual'))
-     SettingsRow(title:svc.name,icon:serviceIcon(svc.icon),subtitle:meters?svc.unit:svc.rateAt(duePeriod()).isEmpty?'Тариф не задан':svc.rateAt(duePeriod())+' ₽',onTap:()=>serviceHistory(route,svc,meters)),
-   ],
-  ))));
- }
- Future<void> serviceHistory(BuildContext ctx,Service svc,bool meters)async{
-  final periods=ledger.periods.values.toList()..sort((a,b)=>b.period.compareTo(a.period));
-  final entries=<Widget>[];
-  if(meters){
-   for(final c in periods){
-    for(final l in c.lines.where((l)=>l.id==svc.id&&l.kind=='meter'&&l.usage!=null)){
-     entries.add(SettingsRow(title:monthName(c.period),icon:serviceIcon(svc.icon),subtitle:l.previous+' → '+l.current+' '+l.unit,value:quantity(l.usage)));
-    }
-   }
-  }else{
-   for(final p in (svc.rates.keys.toList()..sort()).reversed){
-    entries.add(SettingsRow(title:monthName(p),icon:Symbols.calendar_month_rounded,value:svc.rates[p]!+' ₽'));
-   }
-  }
-  await Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>Scaffold(body:CashewPage(title:svc.name,backButton:true,children:[
-   if(entries.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Caption('Нет сохранённых данных')),
-   ...entries,
-  ]))));
- }
  Future<void> menu(BuildContext ctx)async{
   await Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>SettingsPage(ledger:ledger,
    onChange:(){if(mounted)update((){});},
